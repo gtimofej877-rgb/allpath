@@ -359,6 +359,19 @@ body.light-theme .map-fab { background:#fffffff0; color:#29363c; border-color:#c
 body.light-theme .route-stat { background:#f1f5f6; border-color:#d6e0e3; }
 body.light-theme .route-step { color:#26343b; border-color:#d7e0e3; }
 
+
+.map-status {
+  position:absolute; z-index:6; left:17px; bottom:17px; max-width:75%;
+  padding:8px 11px; border-radius:10px; background:#101510ed;
+  border:1px solid #48513d; color:#e7eddf; font-size:10px;
+}
+body.light-theme .map-status { background:#ffffffed; color:#26343b; border-color:#c4d0d5; }
+.header-actions { display:flex; align-items:center; gap:7px; flex-shrink:0; }
+.theme-switch { display:inline-flex; align-items:center; justify-content:center; gap:5px; min-height:34px; padding:6px 9px; border-radius:20px; background:#1b211d; border:1px solid #65743b; color:#eaffb0; font-size:11px; white-space:nowrap; }
+body.light-theme header { background:#fff; }
+body.light-theme .theme-switch { background:#f0f4f5; color:#26343b; border-color:#a9bd7a; }
+@media (max-width:380px) { .theme-switch span { display:none; } .header-actions { gap:5px; } .status { font-size:8px; padding:6px 7px; } }
+
 </style>
 </head>
 
@@ -378,6 +391,7 @@ body.light-theme .route-step { color:#26343b; border-color:#d7e0e3; }
 <section class="panel map-panel" id="home">
   <div class="map-tag">3D-КАРТА · КАЛИНИНГРАД</div>
   <div id="map"></div>
+  <div id="mapStatus" class="map-status">Загружаем карту Калининграда…</div>
   <div class="map-fab-stack">
     <button class="map-fab" id="firstPersonToggle" type="button" aria-label="Режим от первого лица" title="Режим от первого лица" onclick="toggleFirstPerson()">➤</button>
     <button class="map-fab" type="button" aria-label="Моё местоположение" onclick="locateUser()">⌖</button>
@@ -482,12 +496,13 @@ body.light-theme .route-step { color:#26343b; border-color:#d7e0e3; }
 <script>
 const map = new maplibregl.Map({
   container: 'map',
-  style: 'https://tiles.openfreemap.org/styles/bright',
+  style: 'https://tiles.openfreemap.org/styles/liberty',
   center: [20.4522, 54.7104],
   zoom: 15.1,
   pitch: 62,
   bearing: -18,
   maxPitch: 75,
+  canvasContextAttributes: { antialias: true },
   attributionControl: true,
   antialias: true
 });
@@ -497,6 +512,9 @@ map.addControl(new maplibregl.NavigationControl({
 }), 'top-right');
 
 let userPosition = null;
+let baseMapLoaded = false;
+let fallbackStarted = false;
+let usingRasterFallback = false;
 let routeLine = null;
 let userMarker = null;
 let firstPersonEnabled = false;
@@ -508,96 +526,80 @@ function message(text) {
   document.getElementById('message').textContent = text;
 }
 
-map.on('load', () => {
-  // OpenFreeMap vector data supplies building footprints and height attributes.
-  map.addSource('allpath-buildings', {
-    type: 'vector',
-    url: 'https://tiles.openfreemap.org/planet'
-  });
-
-  // Recolor the bright base style into the high-contrast Allpath night map.
-  map.getStyle().layers.forEach(layer => {
-    const id = (layer.id || '').toLowerCase();
-    if (layer.type === 'background') {
-      map.setPaintProperty(layer.id, 'background-color', '#111518');
-    }
-    if (layer.type === 'fill') {
-      if (id.includes('water')) {
-        map.setPaintProperty(layer.id, 'fill-color', '#202a31');
-      } else if (id.includes('park') || id.includes('grass') || id.includes('wood') || id.includes('landcover')) {
-        map.setPaintProperty(layer.id, 'fill-color', '#17201d');
-      } else if (id.includes('building')) {
-        map.setPaintProperty(layer.id, 'fill-color', '#343c44');
-      } else if (id.includes('landuse') || id.includes('land')) {
-        map.setPaintProperty(layer.id, 'fill-color', '#171c20');
+function setMapStatus(text, isError = false) {
+  const el = document.getElementById('mapStatus');
+  if (!el) return;
+  el.textContent = text;
+  el.style.borderColor = isError ? '#d36b57' : '';
+}
+function makeRasterFallback(theme) {
+  const tileStyle = theme === 'light' ? 'light_all' : 'dark_all';
+  return {
+    version: 8,
+    sources: {
+      carto: {
+        type: 'raster',
+        tiles: [
+          `https://a.basemaps.cartocdn.com/rastertiles/${tileStyle}/{z}/{x}/{y}.png`,
+          `https://b.basemaps.cartocdn.com/rastertiles/${tileStyle}/{z}/{x}/{y}.png`,
+          `https://c.basemaps.cartocdn.com/rastertiles/${tileStyle}/{z}/{x}/{y}.png`
+        ],
+        tileSize: 256,
+        attribution: '&copy; OpenStreetMap contributors &copy; CARTO'
       }
-    }
-    if (layer.type === 'line' && (id.includes('transportation') || id.includes('road') || id.includes('street'))) {
-      const major = /motorway|trunk|primary|secondary/.test(id);
-      map.setPaintProperty(layer.id, 'line-color', major ? '#77828b' : '#505b64');
-      if (id.includes('casing')) map.setPaintProperty(layer.id, 'line-color', '#252d33');
-    }
-  });
-
-  // Make street-name labels readable and visible across the city map.
-  map.getStyle().layers.forEach(layer => {
-    const layerId = (layer.id || '').toLowerCase();
-    const sourceLayer = (layer['source-layer'] || '').toLowerCase();
-    const isStreetLabel = layer.type === 'symbol' &&
-      (sourceLayer.includes('transportation_name') ||
-       layerId.includes('transportation_name') ||
-       layerId.includes('road_label') ||
-       layerId.includes('street_label'));
-
-    if (isStreetLabel) {
-      map.setLayoutProperty(layer.id, 'visibility', 'visible');
-      if (layer.layout && layer.layout['text-field']) {
-        map.setLayoutProperty(layer.id, 'text-field', [
-          'coalesce', ['get', 'name:ru'], ['get', 'name'], ['get', 'ref']
-        ]);
+    },
+    layers: [{ id:'carto-raster', type:'raster', source:'carto' }]
+  };
+}
+function addMapEnhancements() {
+  const style = map.getStyle();
+  if (style && style.sources && style.sources.openmaptiles && !map.getLayer('allpath-3d-buildings')) {
+    const firstLabel = style.layers.find(layer => layer.type === 'symbol' && layer.layout && layer.layout['text-field']);
+    map.addLayer({
+      id:'allpath-3d-buildings',
+      source:'openmaptiles',
+      'source-layer':'building',
+      type:'fill-extrusion',
+      minzoom:14,
+      filter:['!=',['get','hide_3d'],true],
+      paint:{
+        'fill-extrusion-color': currentTheme === 'light' ? '#b7c2c9' : '#858e98',
+        'fill-extrusion-opacity':1,
+        'fill-extrusion-height':['interpolate',['linear'],['zoom'],13.5,0,14.5,['coalesce',['get','render_height'],9],16,['coalesce',['get','render_height'],14]],
+        'fill-extrusion-base':['interpolate',['linear'],['zoom'],13.5,0,14.5,['coalesce',['get','render_min_height'],0],16,['coalesce',['get','render_min_height'],0]]
       }
-      map.setPaintProperty(layer.id, 'text-color', '#ffffff');
-      map.setPaintProperty(layer.id, 'text-halo-color', '#17211b');
-      map.setPaintProperty(layer.id, 'text-halo-width', 1.8);
-      map.setPaintProperty(layer.id, 'text-halo-blur', 0.3);
-    }
-  });
-
-  const firstLabel = map.getStyle().layers.find(layer =>
-    layer.type === 'symbol' && layer.layout && layer.layout['text-field']
-  );
-
-  map.addLayer({
-    id: 'allpath-3d-buildings',
-    source: 'allpath-buildings',
-    'source-layer': 'building',
-    type: 'fill-extrusion',
-    minzoom: 14,
-    filter: ['!=', ['get', 'hide_3d'], true],
-    paint: {
-      'fill-extrusion-color': '#858e98',
-      'fill-extrusion-opacity': 1,
-      'fill-extrusion-height': [
-        'interpolate', ['linear'], ['zoom'],
-        13.5, 0,
-        14.5, ['coalesce', ['get', 'render_height'], 9],
-        16, ['coalesce', ['get', 'render_height'], 14]
-      ],
-      'fill-extrusion-base': [
-        'interpolate', ['linear'], ['zoom'],
-        13.5, 0,
-        14.5, ['coalesce', ['get', 'render_min_height'], 0],
-        16, ['coalesce', ['get', 'render_min_height'], 0]
-      ]
-    }
-  }, firstLabel ? firstLabel.id : undefined);
-
+    }, firstLabel ? firstLabel.id : undefined);
+  }
   applyMapTheme(currentTheme);
-  message('3D-карта Калининграда загружена. Можно переключить тему или включить режим от первого лица.');
+  setMapStatus(usingRasterFallback
+    ? 'Карта загружена в резервном режиме.'
+    : 'Карта Калининграда загружена. Приблизь для 3D-зданий.');
+}
+map.on('load', () => {
+  baseMapLoaded = true;
+  addMapEnhancements();
 });
-
+map.on('style.load', () => {
+  if (usingRasterFallback) {
+    baseMapLoaded = true;
+    setMapStatus('Карта загружена в резервном режиме.');
+  }
+});
 map.on('error', event => {
-  if (event && event.error) console.warn('Ошибка карты:', event.error);
+  const errorText = event && event.error ? (event.error.message || String(event.error)) : 'Неизвестная ошибка';
+  console.warn('Allpath map error:', errorText);
+  if (!baseMapLoaded && !fallbackStarted) {
+    fallbackStarted = true;
+    usingRasterFallback = true;
+    setMapStatus('Основная карта недоступна. Загружаем резервную…', true);
+    map.setStyle(makeRasterFallback(currentTheme));
+    map.once('style.load', () => {
+      baseMapLoaded = true;
+      setMapStatus('Резервная карта загружена. Если карта не появилась, проверь интернет-соединение.', true);
+    });
+  } else if (!baseMapLoaded) {
+    setMapStatus('Не удалось загрузить карту. Проверь подключение к интернету.', true);
+  }
 });
 
 
@@ -612,6 +614,7 @@ function applyMapTheme(theme) {
     toggle.setAttribute('aria-label', toggle.title);
   }
   if (!map || !map.isStyleLoaded()) return;
+  if (usingRasterFallback) { map.setStyle(makeRasterFallback(theme)); return; }
   const colors = theme === 'light'
     ? { background:'#e8eef1', water:'#b9d5e2', green:'#dce8d9', land:'#e2e8e9', building:'#c2cbd1', major:'#8b9aa3', minor:'#b0bbc1', casing:'#f5f7f8', label:'#26343b', halo:'#f5f8f9', extrusion:'#b7c2c9' }
     : { background:'#111518', water:'#202a31', green:'#17201d', land:'#171c20', building:'#343c44', major:'#77828b', minor:'#505b64', casing:'#252d33', label:'#ffffff', halo:'#17211b', extrusion:'#858e98' };
