@@ -294,6 +294,30 @@ footer { padding:12px 12px 18px; }
 .map-tag { color:#d5ff3f; background:#101518ed; border-color:#65743b; }
 .map-fab { color:#e8f4c8; background:#20282ded; border-color:#68754a; }
 
+
+/* Theme switch */
+body.light-theme { background:#e9eef0; color:#172027; }
+body.light-theme .app-shell { --bg:#f4f7f8; --panel:#ffffff; --muted:#65727b; --border:#d4dde1; background:#f4f7f8; color:#172027; }
+body.light-theme header { background:#ffffff; border-color:#d8e0e4; }
+body.light-theme .status { color:#537400; border-color:#a9c46b; }
+body.light-theme .panel, body.light-theme #route { background:linear-gradient(145deg,#ffffff,#edf2f4); border-color:#d5dfe3; box-shadow:0 10px 26px #52616b18; }
+body.light-theme input, body.light-theme select { background:#fff; color:#172027; border-color:#c5d0d6; }
+body.light-theme .secondary { background:#e7edef; color:#172027; border-color:#c6d1d6; }
+body.light-theme .bottom-nav { background:#fffffff2; border-color:#d5dfe3; }
+body.light-theme .bottom-nav a { color:#59666e; }
+body.light-theme .bottom-nav a:first-child { color:#557800; background:#caff3530; }
+body.light-theme .place { background:linear-gradient(145deg,#fff,#edf2f4); border-color:#d5dfe3; }
+body.light-theme .route-stat { background:#f1f5f6; border-color:#d6e0e3; }
+body.light-theme .route-step { color:#26343b; border-color:#d7e0e3; }
+body.light-theme .map-panel { background:#e7edef; border-color:#c7d2d7; }
+body.light-theme .map-tag { background:#ffffffed; color:#486600; border-color:#b9ca8a; }
+body.light-theme .map-fab { background:#fffffff0; color:#29363c; border-color:#c4d0d5; }
+body.light-theme .maplibregl-ctrl-group { background:#fff !important; border-color:#c4d0d5 !important; }
+body.light-theme .maplibregl-ctrl-group button { background-color:#fff !important; }
+body.light-theme .maplibregl-ctrl-group button span { filter:none; }
+body.light-theme .maplibregl-ctrl-attrib { background:#ffffffe8 !important; color:#33434b !important; }
+.map-fab.active { background:#caff35; color:#142000; border-color:#dfff77; }
+
 </style>
 </head>
 
@@ -314,6 +338,8 @@ footer { padding:12px 12px 18px; }
   <div class="map-tag">3D-КАРТА · КАЛИНИНГРАД</div>
   <div id="map"></div>
   <div class="map-fab-stack">
+    <button class="map-fab" id="themeToggle" type="button" aria-label="Переключить тему" title="Светлая / тёмная тема" onclick="toggleTheme()">☼</button>
+    <button class="map-fab" id="firstPersonToggle" type="button" aria-label="Режим от первого лица" title="Режим от первого лица" onclick="toggleFirstPerson()">➤</button>
     <button class="map-fab" type="button" aria-label="Моё местоположение" onclick="locateUser()">⌖</button>
     <button class="map-fab" type="button" aria-label="Изменить наклон карты" onclick="toggleMapTilt()">◇</button>
   </div>
@@ -433,6 +459,10 @@ map.addControl(new maplibregl.NavigationControl({
 let userPosition = null;
 let routeLine = null;
 let userMarker = null;
+let firstPersonEnabled = false;
+let locationWatchId = null;
+let lastHeading = -18;
+let currentTheme = 'dark';
 
 function message(text) {
   document.getElementById('message').textContent = text;
@@ -522,7 +552,7 @@ map.on('load', () => {
     }
   }, firstLabel ? firstLabel.id : undefined);
 
-  message('3D-карта Калининграда загружена. Определи своё местоположение, чтобы начать.');
+  applyMapTheme(currentTheme);\n  message('3D-карта Калининграда загружена. Можно переключить тему или включить режим от первого лица.');
 });
 
 map.on('error', event => {
@@ -530,6 +560,64 @@ map.on('error', event => {
 });
 
 
+function applyMapTheme(theme) {
+  currentTheme = theme;
+  document.body.classList.toggle('light-theme', theme === 'light');
+  if (!map || !map.isStyleLoaded()) return;
+  const colors = theme === 'light'
+    ? { background:'#e8eef1', water:'#b9d5e2', green:'#dce8d9', land:'#e2e8e9', building:'#c2cbd1', major:'#8b9aa3', minor:'#b0bbc1', casing:'#f5f7f8', label:'#26343b', halo:'#f5f8f9' }
+    : { background:'#111518', water:'#202a31', green:'#17201d', land:'#171c20', building:'#343c44', major:'#77828b', minor:'#505b64', casing:'#252d33', label:'#ffffff', halo:'#17211b' };
+  map.getStyle().layers.forEach(layer => {
+    const id = (layer.id || '').toLowerCase();
+    if (layer.type === 'background') map.setPaintProperty(layer.id,'background-color',colors.background);
+    if (layer.type === 'fill') {
+      if (id.includes('water')) map.setPaintProperty(layer.id,'fill-color',colors.water);
+      else if (id.includes('park') || id.includes('grass') || id.includes('wood') || id.includes('landcover')) map.setPaintProperty(layer.id,'fill-color',colors.green);
+      else if (id.includes('building')) map.setPaintProperty(layer.id,'fill-color',colors.building);
+      else if (id.includes('landuse') || id.includes('land')) map.setPaintProperty(layer.id,'fill-color',colors.land);
+    }
+    if (layer.type === 'line' && (id.includes('transportation') || id.includes('road') || id.includes('street'))) {
+      const major = /motorway|trunk|primary|secondary/.test(id);
+      map.setPaintProperty(layer.id,'line-color',id.includes('casing') ? colors.casing : (major ? colors.major : colors.minor));
+    }
+    if (layer.type === 'symbol' && (id.includes('transportation_name') || id.includes('road_label') || id.includes('street_label'))) {
+      map.setPaintProperty(layer.id,'text-color',colors.label);
+      map.setPaintProperty(layer.id,'text-halo-color',colors.halo);
+    }
+  });
+  const buildings = map.getLayer('allpath-3d-buildings');
+  if (buildings) map.setPaintProperty('allpath-3d-buildings','fill-extrusion-color',theme === 'light' ? '#b7c2c9' : '#858e98');
+  const toggle = document.getElementById('themeToggle');
+  if (toggle) { toggle.textContent = theme === 'dark' ? '☼' : '☾'; toggle.title = theme === 'dark' ? 'Включить светлую тему' : 'Включить тёмную тему'; }
+}
+function toggleTheme() {
+  applyMapTheme(currentTheme === 'dark' ? 'light' : 'dark');
+}
+function toggleFirstPerson() {
+  firstPersonEnabled = !firstPersonEnabled;
+  const button = document.getElementById('firstPersonToggle');
+  if (button) button.classList.toggle('active', firstPersonEnabled);
+  if (!firstPersonEnabled) {
+    if (locationWatchId !== null) navigator.geolocation.clearWatch(locationWatchId);
+    locationWatchId = null;
+    map.easeTo({ pitch:62, zoom:16.5, bearing:-18, duration:700 });
+    message('Обычный режим карты включён.');
+    return;
+  }
+  if (!navigator.geolocation) { firstPersonEnabled = false; if(button) button.classList.remove('active'); message('Геолокация не поддерживается браузером.'); return; }
+  message('Режим от первого лица включён. Ожидаем данные GPS…');
+  locationWatchId = navigator.geolocation.watchPosition(position => {
+    userPosition = [position.coords.longitude,position.coords.latitude];
+    if (typeof position.coords.heading === 'number' && !Number.isNaN(position.coords.heading)) lastHeading = position.coords.heading;
+    if (userMarker) userMarker.setLngLat(userPosition);
+    else userMarker = new maplibregl.Marker({color:'#caff35'}).setLngLat(userPosition).addTo(map);
+    map.easeTo({ center:userPosition, zoom:18.2, pitch:74, bearing:lastHeading, duration:650, essential:true });
+    message('Навигационная камера следует за вашим местоположением. Компас зависит от GPS-устройства.');
+  }, () => {
+    message('Не удалось получить GPS. Проверь разрешение на геолокацию.');
+    toggleFirstPerson();
+  }, { enableHighAccuracy:true, maximumAge:1000, timeout:15000 });
+}
 function toggleMapTilt() {
   const tilted = map.getPitch() > 25;
   map.easeTo({ pitch: tilted ? 0 : 62, bearing: tilted ? 0 : -18, duration: 650 });
@@ -557,7 +645,7 @@ function locateUser() {
         .setPopup(new maplibregl.Popup().setText('Ваше местоположение'))
         .addTo(map);
 
-      map.flyTo({ center: userPosition, zoom: 16.5, pitch: 62, essential: true });
+      map.flyTo({ center:userPosition, zoom:firstPersonEnabled ? 18.2 : 16.5, pitch:firstPersonEnabled ? 74 : 62, bearing:lastHeading, essential:true });
 
       message('Местоположение определено.');
     },
