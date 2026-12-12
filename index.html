@@ -278,6 +278,22 @@ footer { padding:12px 12px 18px; }
   #map { height:min(68svh,720px); }
 }
 
+
+/* High-contrast map controls and readable cartography */
+.map-panel { background:#0b0e10; border-color:#30383e; }
+#map { background:#151b20; }
+.maplibregl-ctrl-group {
+  background:#171d21 !important; border:1px solid #59636b !important;
+  box-shadow:0 5px 16px #0009 !important; border-radius:12px !important;
+  overflow:hidden;
+}
+.maplibregl-ctrl-group button { background-color:#171d21 !important; }
+.maplibregl-ctrl-group button span { filter:invert(1) grayscale(1); }
+.maplibregl-ctrl-attrib { background:#101518dd !important; color:#c4cbd0 !important; }
+.maplibregl-ctrl-attrib a { color:#d5ff3f !important; }
+.map-tag { color:#d5ff3f; background:#101518ed; border-color:#65743b; }
+.map-fab { color:#e8f4c8; background:#20282ded; border-color:#68754a; }
+
 </style>
 </head>
 
@@ -301,7 +317,6 @@ footer { padding:12px 12px 18px; }
     <button class="map-fab" type="button" aria-label="Моё местоположение" onclick="locateUser()">⌖</button>
     <button class="map-fab" type="button" aria-label="Изменить наклон карты" onclick="toggleMapTilt()">◇</button>
   </div>
-  <div class="map-bottom-hint">3D-КАРТА · КАЛИНИНГРАД</div>
   <div class="route-guidance" id="routeGuidance" aria-live="polite">
     <div class="next-turn">
       <div class="eyebrow">СЛЕДУЮЩИЙ МАНЁВР</div>
@@ -401,10 +416,10 @@ footer { padding:12px 12px 18px; }
 <script>
 const map = new maplibregl.Map({
   container: 'map',
-  style: 'https://tiles.openfreemap.org/styles/dark',
+  style: 'https://tiles.openfreemap.org/styles/bright',
   center: [20.4522, 54.7104],
-  zoom: 14.2,
-  pitch: 58,
+  zoom: 15.1,
+  pitch: 62,
   bearing: -18,
   maxPitch: 75,
   attributionControl: true,
@@ -428,6 +443,30 @@ map.on('load', () => {
   map.addSource('allpath-buildings', {
     type: 'vector',
     url: 'https://tiles.openfreemap.org/planet'
+  });
+
+  // Recolor the bright base style into the high-contrast Allpath night map.
+  map.getStyle().layers.forEach(layer => {
+    const id = (layer.id || '').toLowerCase();
+    if (layer.type === 'background') {
+      map.setPaintProperty(layer.id, 'background-color', '#111518');
+    }
+    if (layer.type === 'fill') {
+      if (id.includes('water')) {
+        map.setPaintProperty(layer.id, 'fill-color', '#202a31');
+      } else if (id.includes('park') || id.includes('grass') || id.includes('wood') || id.includes('landcover')) {
+        map.setPaintProperty(layer.id, 'fill-color', '#17201d');
+      } else if (id.includes('building')) {
+        map.setPaintProperty(layer.id, 'fill-color', '#343c44');
+      } else if (id.includes('landuse') || id.includes('land')) {
+        map.setPaintProperty(layer.id, 'fill-color', '#171c20');
+      }
+    }
+    if (layer.type === 'line' && (id.includes('transportation') || id.includes('road') || id.includes('street'))) {
+      const major = /motorway|trunk|primary|secondary/.test(id);
+      map.setPaintProperty(layer.id, 'line-color', major ? '#77828b' : '#505b64');
+      if (id.includes('casing')) map.setPaintProperty(layer.id, 'line-color', '#252d33');
+    }
   });
 
   // Make street-name labels readable and visible across the city map.
@@ -466,17 +505,19 @@ map.on('load', () => {
     minzoom: 14,
     filter: ['!=', ['get', 'hide_3d'], true],
     paint: {
-      'fill-extrusion-color': '#737b85',
-      'fill-extrusion-opacity': 0.96,
+      'fill-extrusion-color': '#858e98',
+      'fill-extrusion-opacity': 1,
       'fill-extrusion-height': [
         'interpolate', ['linear'], ['zoom'],
-        14, 0,
-        15.5, ['coalesce', ['get', 'render_height'], 8]
+        13.5, 0,
+        14.5, ['coalesce', ['get', 'render_height'], 9],
+        16, ['coalesce', ['get', 'render_height'], 14]
       ],
       'fill-extrusion-base': [
         'interpolate', ['linear'], ['zoom'],
-        14, 0,
-        15.5, ['coalesce', ['get', 'render_min_height'], 0]
+        13.5, 0,
+        14.5, ['coalesce', ['get', 'render_min_height'], 0],
+        16, ['coalesce', ['get', 'render_min_height'], 0]
       ]
     }
   }, firstLabel ? firstLabel.id : undefined);
