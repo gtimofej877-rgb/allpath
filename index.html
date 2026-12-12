@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>ALLPATH — Accessible Navigation</title>
 
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.css">
 
 <style>
 :root {
@@ -307,14 +307,24 @@ Your city. Your route. Your freedom.
   ALLPATH © 2026 · ACCESSIBILITY FOR EVERYONE
 </footer>
 
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.js"></script>
 
 <script>
-const map = L.map('map').setView([54.7104, 20.4522], 13);
+const map = new maplibregl.Map({
+  container: 'map',
+  style: 'https://tiles.openfreemap.org/styles/dark',
+  center: [20.4522, 54.7104],
+  zoom: 14.2,
+  pitch: 58,
+  bearing: -18,
+  maxPitch: 75,
+  attributionControl: true,
+  antialias: true
+});
 
-L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-  attribution: '&copy; OpenStreetMap contributors'
-}).addTo(map);
+map.addControl(new maplibregl.NavigationControl({
+  visualizePitch: true
+}), 'top-right');
 
 let userPosition = null;
 let routeLine = null;
@@ -323,6 +333,47 @@ let userMarker = null;
 function message(text) {
   document.getElementById('message').textContent = text;
 }
+
+map.on('load', () => {
+  // OpenFreeMap vector data supplies building footprints and height attributes.
+  map.addSource('allpath-buildings', {
+    type: 'vector',
+    url: 'https://tiles.openfreemap.org/planet'
+  });
+
+  const firstLabel = map.getStyle().layers.find(layer =>
+    layer.type === 'symbol' && layer.layout && layer.layout['text-field']
+  );
+
+  map.addLayer({
+    id: 'allpath-3d-buildings',
+    source: 'allpath-buildings',
+    'source-layer': 'building',
+    type: 'fill-extrusion',
+    minzoom: 14,
+    filter: ['!=', ['get', 'hide_3d'], true],
+    paint: {
+      'fill-extrusion-color': '#e8eee9',
+      'fill-extrusion-opacity': 0.96,
+      'fill-extrusion-height': [
+        'interpolate', ['linear'], ['zoom'],
+        14, 0,
+        15.5, ['coalesce', ['get', 'render_height'], 8]
+      ],
+      'fill-extrusion-base': [
+        'interpolate', ['linear'], ['zoom'],
+        14, 0,
+        15.5, ['coalesce', ['get', 'render_min_height'], 0]
+      ]
+    }
+  }, firstLabel ? firstLabel.id : undefined);
+
+  message('3D-карта Калининграда загружена. Определи своё местоположение, чтобы начать.');
+});
+
+map.on('error', event => {
+  if (event && event.error) console.warn('Ошибка карты:', event.error);
+});
 
 function locateUser() {
   if (!navigator.geolocation) {
@@ -335,18 +386,18 @@ function locateUser() {
   navigator.geolocation.getCurrentPosition(
     position => {
       userPosition = [
-        position.coords.latitude,
-        position.coords.longitude
+        position.coords.longitude,
+        position.coords.latitude
       ];
 
-      if (userMarker) map.removeLayer(userMarker);
+      if (userMarker) userMarker.remove();
 
-      userMarker = L.marker(userPosition)
-        .addTo(map)
-        .bindPopup('Ваше местоположение')
-        .openPopup();
+      userMarker = new maplibregl.Marker({ color: '#caff35' })
+        .setLngLat(userPosition)
+        .setPopup(new maplibregl.Popup().setText('Ваше местоположение'))
+        .addTo(map);
 
-      map.setView(userPosition, 16);
+      map.flyTo({ center: userPosition, zoom: 16.5, pitch: 62, essential: true });
 
       message('Местоположение определено.');
     },
