@@ -616,8 +616,32 @@ function applyMapTheme(theme) {
   if (!map || !map.isStyleLoaded()) return;
   if (usingRasterFallback) { map.setStyle(makeRasterFallback(theme)); return; }
   const colors = theme === 'light'
-    ? { background:'#e8eef1', water:'#b9d5e2', green:'#dce8d9', land:'#e2e8e9', building:'#c2cbd1', major:'#8b9aa3', minor:'#b0bbc1', casing:'#f5f7f8', label:'#26343b', halo:'#f5f8f9', extrusion:'#b7c2c9' }
-    : { background:'#111518', water:'#202a31', green:'#17201d', land:'#171c20', building:'#343c44', major:'#77828b', minor:'#505b64', casing:'#252d33', label:'#ffffff', halo:'#17211b', extrusion:'#858e98' };
+    ? {
+        background:'#f7f9fb',
+        water:'#b8d9eb',
+        green:'#dcebdc',
+        land:'#f1f4f6',
+        building:'#d5dde4',
+        major:'#536779',
+        minor:'#8799a8',
+        casing:'#ffffff',
+        label:'#243746',
+        halo:'#ffffff',
+        extrusion:'#c4ced7'
+      }
+    : {
+        background:'#111518',
+        water:'#202a31',
+        green:'#17201d',
+        land:'#171c20',
+        building:'#343c44',
+        major:'#77828b',
+        minor:'#505b64',
+        casing:'#252d33',
+        label:'#ffffff',
+        halo:'#17211b',
+        extrusion:'#858e98'
+      };
   map.getStyle().layers.forEach(layer => {
     const id = (layer.id || '').toLowerCase();
     if (layer.type === 'background') map.setPaintProperty(layer.id,'background-color',colors.background);
@@ -627,9 +651,15 @@ function applyMapTheme(theme) {
       else if (id.includes('building')) map.setPaintProperty(layer.id,'fill-color',colors.building);
       else if (id.includes('landuse') || id.includes('land')) map.setPaintProperty(layer.id,'fill-color',colors.land);
     }
-    if (layer.type === 'line' && (id.includes('transportation') || id.includes('road') || id.includes('street'))) {
-      const major = /motorway|trunk|primary|secondary/.test(id);
-      map.setPaintProperty(layer.id,'line-color',id.includes('casing') ? colors.casing : (major ? colors.major : colors.minor));
+    if (layer.type === 'line' && (
+      id.includes('transportation') || id.includes('road') ||
+      id.includes('street') || id.includes('path') || id.includes('bridge') ||
+      id.includes('tunnel')
+    )) {
+      const isCasing = id.includes('casing') || id.includes('outline');
+      const major = /motorway|trunk|primary|secondary|tertiary/.test(id);
+      map.setPaintProperty(layer.id,'line-color',isCasing ? colors.casing : (major ? colors.major : colors.minor));
+      map.setPaintProperty(layer.id,'line-opacity',1);
     }
     if (layer.type === 'symbol' && (id.includes('transportation_name') || id.includes('road_label') || id.includes('street_label'))) {
       map.setPaintProperty(layer.id,'text-color',colors.label);
