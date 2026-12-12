@@ -193,8 +193,12 @@ footer { text-align: center; padding: 20px; color: #777; font-size: 10px; }
       <button class="secondary" onclick="clearRoute()">✕ СБРОСИТЬ</button>
     </div>
   </div>
-  <h3>Куда направимся?</h3>
-  <label>Место назначения</label>
+  <h3>Планируем поездку</h3>
+  <label>Откуда выдвигаемся?</label>
+  <input id="origin" placeholder="Текущая геопозиция или адрес">
+  <button class="secondary" type="button" onclick="locateUser()">◎ ВЗЯТЬ МОЁ МЕСТОПОЛОЖЕНИЕ</button>
+
+  <label>Куда направляемся?</label>
   <input id="destination" placeholder="Введите адрес или место">
 
   <label>Способ передвижения</label>
@@ -212,7 +216,7 @@ footer { text-align: center; padding: 20px; color: #777; font-size: 10px; }
   </select>
 
   <button class="primary" onclick="findRoute()">ПОСТРОИТЬ МАРШРУТ ↗</button>
-  <button class="secondary" onclick="locateUser()">◎ МОЁ МЕСТОПОЛОЖЕНИЕ</button>
+  
   <button class="secondary" onclick="speakStatus()">◖ ГОЛОСОВОЙ ПОМОЩНИК</button>
   <div class="info" id="message">Определи своё местоположение, чтобы начать.</div>
 </section>
@@ -447,8 +451,9 @@ async function findRoute() {
     message('Сначала введи место назначения.');
     return;
   }
-  if (!userPosition) {
-    message('Сначала определи своё местоположение.');
+  const originText = document.getElementById('origin').value.trim();
+  if (!originText && !userPosition) {
+    message('Укажи адрес отправления или нажми «Взять моё местоположение».');
     return;
   }
 
@@ -458,6 +463,9 @@ async function findRoute() {
   message('Ищем адрес и рассчитываем пешеходный маршрут…');
 
   try {
+    const originPosition = originText
+      ? await geocodeDestination(originText)
+      : userPosition;
     const destinationPosition = await geocodeDestination(destination);
     const pedestrianOptions = mobility === 'wheelchair'
       ? { type: 'wheelchair', step_penalty: 43200, max_distance: 10000 }
@@ -471,7 +479,7 @@ async function findRoute() {
       },
       body: JSON.stringify({
         locations: [
-          { lat: userPosition[1], lon: userPosition[0] },
+          { lat: originPosition[1], lon: originPosition[0] },
           { lat: destinationPosition[1], lon: destinationPosition[0] }
         ],
         costing: 'pedestrian',
@@ -518,6 +526,12 @@ async function findRoute() {
       });
     }
 
+    if (window.originMarker) window.originMarker.remove();
+    window.originMarker = new maplibregl.Marker({ color: '#caff35' })
+      .setLngLat(originPosition)
+      .setPopup(new maplibregl.Popup().setText('Точка отправления'))
+      .addTo(map);
+
     if (window.destinationMarker) window.destinationMarker.remove();
     window.destinationMarker = new maplibregl.Marker({ color: '#ffffff' })
       .setLngLat(destinationPosition)
@@ -563,6 +577,10 @@ function clearRoute() {
   if (window.destinationMarker) {
     window.destinationMarker.remove();
     window.destinationMarker = null;
+  }
+  if (window.originMarker) {
+    window.originMarker.remove();
+    window.originMarker = null;
   }
   document.getElementById('routeGuidance').classList.remove('active');
   activeManeuverText = '';
