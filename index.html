@@ -301,6 +301,30 @@ map.on('load', () => {
     url: 'https://tiles.openfreemap.org/planet'
   });
 
+  // Make street-name labels readable and visible across the city map.
+  map.getStyle().layers.forEach(layer => {
+    const layerId = (layer.id || '').toLowerCase();
+    const sourceLayer = (layer['source-layer'] || '').toLowerCase();
+    const isStreetLabel = layer.type === 'symbol' &&
+      (sourceLayer.includes('transportation_name') ||
+       layerId.includes('transportation_name') ||
+       layerId.includes('road_label') ||
+       layerId.includes('street_label'));
+
+    if (isStreetLabel) {
+      map.setLayoutProperty(layer.id, 'visibility', 'visible');
+      if (layer.layout && layer.layout['text-field']) {
+        map.setLayoutProperty(layer.id, 'text-field', [
+          'coalesce', ['get', 'name:ru'], ['get', 'name'], ['get', 'ref']
+        ]);
+      }
+      map.setPaintProperty(layer.id, 'text-color', '#ffffff');
+      map.setPaintProperty(layer.id, 'text-halo-color', '#17211b');
+      map.setPaintProperty(layer.id, 'text-halo-width', 1.8);
+      map.setPaintProperty(layer.id, 'text-halo-blur', 0.3);
+    }
+  });
+
   const firstLabel = map.getStyle().layers.find(layer =>
     layer.type === 'symbol' && layer.layout && layer.layout['text-field']
   );
