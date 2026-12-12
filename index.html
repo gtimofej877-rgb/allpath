@@ -236,6 +236,48 @@ footer { padding:12px 12px 18px; }
   .status { letter-spacing:0; }
 }
 
+
+/* Allpath navigation-inspired map screen */
+.map-panel { position:relative; padding:0; border-radius:22px; background:#080a0b; border:1px solid #252b2e; }
+#map { height:clamp(470px, 67svh, 720px); min-height:470px; border-radius:21px; }
+.map-tag { top:14px; left:14px; background:#101312eF; color:#d5ff3f; border-color:#4b5c24; }
+#routeGuidance {
+  position:absolute; z-index:12; top:54px; left:14px; right:14px;
+  max-height:42%; overflow:auto; margin:0; padding:0;
+  border:1px solid #46552b; border-radius:18px; background:#101311eF;
+  box-shadow:0 12px 35px #000b; backdrop-filter:blur(12px);
+}
+#routeGuidance.active { display:block; }
+#routeGuidance .next-turn { border-radius:15px; margin:7px; padding:14px 16px; }
+#routeGuidance .next-turn .instruction { font-size:21px; }
+#routeGuidance .route-stats { margin:7px; }
+#routeGuidance .route-warning { margin:7px; }
+#routeGuidance .route-steps { display:none; }
+#routeGuidance .route-actions { margin:7px; }
+#routeGuidance .route-actions button { min-height:38px; }
+.map-fab-stack {
+  position:absolute; z-index:10; right:14px; bottom:18px;
+  display:flex; flex-direction:column; gap:9px;
+}
+.map-fab {
+  width:46px; min-height:46px; height:46px; padding:0;
+  border-radius:50%; color:#eaffb0; background:#171d19ed;
+  border:1px solid #58634b; font-size:19px;
+  box-shadow:0 5px 18px #0009; backdrop-filter:blur(10px);
+}
+.map-bottom-hint {
+  position:absolute; z-index:8; left:14px; bottom:20px;
+  padding:9px 12px; border:1px solid #3b443b; border-radius:12px;
+  color:#d9e2d9; background:#101411e8; font-size:10px;
+}
+#route { margin-top:12px; }
+@media (max-width:480px) {
+  #map { height:clamp(480px, 69svh, 760px); min-height:480px; }
+}
+@media (min-width:700px) {
+  #map { height:min(68svh,720px); }
+}
+
 </style>
 </head>
 
@@ -255,9 +297,11 @@ footer { padding:12px 12px 18px; }
 <section class="panel map-panel" id="home">
   <div class="map-tag">3D-КАРТА · КАЛИНИНГРАД</div>
   <div id="map"></div>
-</section>
-
-<section class="panel" id="route">
+  <div class="map-fab-stack">
+    <button class="map-fab" type="button" aria-label="Моё местоположение" onclick="locateUser()">⌖</button>
+    <button class="map-fab" type="button" aria-label="Изменить наклон карты" onclick="toggleMapTilt()">◇</button>
+  </div>
+  <div class="map-bottom-hint">3D-КАРТА · КАЛИНИНГРАД</div>
   <div class="route-guidance" id="routeGuidance" aria-live="polite">
     <div class="next-turn">
       <div class="eyebrow">СЛЕДУЮЩИЙ МАНЁВР</div>
@@ -275,6 +319,9 @@ footer { padding:12px 12px 18px; }
       <button class="secondary" onclick="clearRoute()">✕ СБРОСИТЬ</button>
     </div>
   </div>
+</section>
+
+<section class="panel" id="route">
   <h3>Планируем поездку</h3>
   <label>Откуда выдвигаемся?</label>
   <input id="origin" placeholder="Текущая геопозиция или адрес">
@@ -354,7 +401,7 @@ footer { padding:12px 12px 18px; }
 <script>
 const map = new maplibregl.Map({
   container: 'map',
-  style: 'https://tiles.openfreemap.org/styles/bright',
+  style: 'https://tiles.openfreemap.org/styles/dark',
   center: [20.4522, 54.7104],
   zoom: 14.2,
   pitch: 58,
@@ -419,8 +466,8 @@ map.on('load', () => {
     minzoom: 14,
     filter: ['!=', ['get', 'hide_3d'], true],
     paint: {
-      'fill-extrusion-color': '#91aebe',
-      'fill-extrusion-opacity': 1,
+      'fill-extrusion-color': '#737b85',
+      'fill-extrusion-opacity': 0.96,
       'fill-extrusion-height': [
         'interpolate', ['linear'], ['zoom'],
         14, 0,
@@ -440,6 +487,12 @@ map.on('load', () => {
 map.on('error', event => {
   if (event && event.error) console.warn('Ошибка карты:', event.error);
 });
+
+
+function toggleMapTilt() {
+  const tilted = map.getPitch() > 25;
+  map.easeTo({ pitch: tilted ? 0 : 62, bearing: tilted ? 0 : -18, duration: 650 });
+}
 
 function locateUser() {
   if (!navigator.geolocation) {
