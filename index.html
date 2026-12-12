@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ALLPATH — Accessible Navigation</title>
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
+<style>
+:root {
+  --bg: #080909;
+  --panel: #151817;
+  --lime: #caff35;
+  --muted: #858b83;
+  --border: #292e29;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: white;
+  font-family: Arial, sans-serif;
+}
+
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 22px 6%;
+  border-bottom: 1px solid var(--border);
+}
+
+.logo {
+  font-size: 25px;
+  font-weight: 900;
+  letter-spacing: 3px;
+}
+
+.logo span { color: var(--lime); }
+
+.status {
+  color: var(--lime);
+  font-size: 12px;
+}
+
+main {
+  max-width: 1250px;
+  margin: auto;
+  padding: 35px 20px;
+}
+
+h1 {
+  font-size: clamp(30px, 5vw, 55px);
+  margin: 10px 0;
+  letter-spacing: -2px;
+}
+
+h1 span { color: var(--lime); }
+
+.subtitle {
+  color: var(--muted);
+  margin-bottom: 28px;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: 330px 1fr;
+  gap: 20px;
+}
+
+.panel {
+  background: linear-gradient(145deg,#202522,#101311);
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  padding: 22px;
+  box-shadow: 0 15px 40px #0009;
+}
+
+h3 { margin-top: 0; }
+
+label {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  margin: 18px 0 8px;
+}
+
+input, select {
+  width: 100%;
+  padding: 14px;
+  border-radius: 12px;
+  background: #090b09;
+  border: 1px solid #343a34;
+  color: white;
+  font-size: 14px;
+}
+
+button {
+  cursor: pointer;
+  border: none;
+  border-radius: 12px;
+  padding: 14px;
+  font-weight: bold;
+  font-size: 14px;
+}
+
+.primary {
+  background: var(--lime);
+  color: #101400;
+  width: 100%;
+  margin-top: 15px;
+}
+
+.secondary {
+  background: #292e29;
+  color: white;
+  width: 100%;
+  margin-top: 10px;
+  border: 1px solid #414841;
+}
+
+button:hover { filter: brightness(1.12); }
+
+.map-panel {
+  padding: 10px;
+  min-height: 480px;
+  position: relative;
+  overflow: hidden;
+}
+
+#map {
+  width: 100%;
+  height: 480px;
+  border-radius: 15px;
+  background: #202722;
+}
+
+.map-tag {
+  position: absolute;
+  z-index: 500;
+  top: 22px;
+  left: 22px;
+  background: #101510e8;
+  border: 1px solid #48513d;
+  border-radius: 10px;
+  padding: 10px 14px;
+  color: var(--lime);
+  font-size: 12px;
+}
+
+.info {
+  margin-top: 15px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.places {
+  margin-top: 25px;
+}
+
+.place-grid {
+  display: grid;
+  grid-template-columns: repeat(3,1fr);
+  gap: 15px;
+}
+
+.place {
+  background: linear-gradient(145deg,#202520,#111411);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 20px;
+  box-shadow: 0 10px 25px #0008;
+}
+
+.place .symbol {
+  font-size: 28px;
+  color: var(--lime);
+}
+
+.rating {
+  color: var(--lime);
+  margin-top: 12px;
+}
+
+.place small { color: var(--muted); }
+
+footer {
+  text-align: center;
+  padding: 35px;
+  color: #777;
+  font-size: 12px;
+}
+
+max-width:800px {
+  .layout { grid-template-columns: 1fr; }
+  .place-grid { grid-template-columns: 1fr; }
+  #map { height: 380px; }
+  header { padding: 18px; }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <div class="logo">ALL<span>PATH</span></div>
+  <div class="status">● ACCESSIBLE MOBILITY</div>
+</header>
+
+<main>
+
+<h1>MOVE WITHOUT <span>LIMITS.</span></h1>
+<p class="subtitle">
+Your city. Your route. Your freedom.
+</p>
+
+<div class="layout">
+
+<section class="panel">
+  <h3>Построить маршрут</h3>
+
+  <label>Место назначения</label>
+  <input id="destination" placeholder="Например, Rijksmuseum">
+
+  <label>Способ передвижения</label>
+  <select id="mobility">
+    <option value="wheelchair">Инвалидная коляска</option>
+    <option value="walking">Пешком</option>
+    <option value="limited">Ограниченная мобильность</option>
+  </select>
+
+  <label>Условия доступности</label>
+  <select id="access">
+    <option>Без лестниц</option>
+    <option>Пандусы и лифты</option>
+    <option>Минимум препятствий</option>
+  </select>
+
+  <button class="primary" onclick="findRoute()">
+
+
+СТРОИТЬ МАРШРУТ ↗
+  </button>
+
+  <button class="secondary" onclick="locateUser()">
+    ◎ МОЁ МЕСТОПОЛОЖЕНИЕ
+  </button>
+
+  <button class="secondary" onclick="speakStatus()">
+    ◖ ГОЛОСОВОЙ ПОМОЩНИК
+  </button>
+
+  <div class="info" id="message">
+    Определи своё местоположение, чтобы начать.
+  </div>
+</section>
+
+<section class="panel map-panel">
+  <div class="map-tag">3D CITY NAVIGATION</div>
+  <div id="map"></div>
+</section>
+
+</div>
+
+<section class="places">
+<h2>Доступные места</h2>
+<p class="subtitle">
+Изучай места и информацию об их доступности.
+</p>
+
+<div class="place-grid">
+
+<div class="place">
+  <div class="symbol">▣</div>
+  <h3>Rijksmuseum</h3>
+  <small>Музей · Амстердам</small>
+  <div class="rating">★ 4.8 / 5</div>
+  <p class="info">Демонстрационная оценка. Данные о доступности требуют проверки.</p>
+</div>
+
+<div class="place">
+  <div class="symbol">◈</div>
+  <h3>City Theatre</h3>
+  <small>Театр · Амстердам</small>
+  <div class="rating">★ 4.6 / 5</div>
+  <p class="info">Демонстрационная оценка. Данные о доступности требуют проверки.</p>
+</div>
+
+<div class="place">
+  <div class="symbol">◇</div>
+  <h3>City Café</h3>
+  <small>Кафе · Амстердам</small>
+  <div class="rating">★ 4.9 / 5</div>
+  <p class="info">Демонстрационная оценка. Данные о доступности требуют проверки.</p>
+</div>
+
+</div>
+</section>
+
+</main>
+
+<footer>
+  ALLPATH © 2026 · ACCESSIBILITY FOR EVERYONE
+</footer>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+const map = L.map('map').setView([52.3676, 4.9041], 13);
+
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution: '&copy; OpenStreetMap contributors'
+}).addTo(map);
+
+let userPosition = null;
+let routeLine = null;
+let userMarker = null;
+
+function message(text) {
+  document.getElementById('message').textContent = text;
+}
+
+function locateUser() {
+  if (!navigator.geolocation) {
+    message('Геолокация не поддерживается браузером.');
+    return;
+  }
+
+  message('Определяем местоположение...');
+
+  navigator.geolocation.getCurrentPosition(
+    position => {
+      userPosition = [
+        position.coords.latitude,
+        position.coords.longitude
+      ];
+
+      if (userMarker) map.removeLayer(userMarker);
+
+      userMarker = L.marker(userPosition)
+        .addTo(map)
+        .bindPopup('Ваше местоположение')
+        .openPopup();
+
+      map.setView(userPosition, 16);
+
+      message('Местоположение определено.');
+    },
+    () => {
+      message('Не удалось определить местоположение. Проверь разрешения браузера.');
+    },
+    { enableHighAccuracy: true, timeout: 15000 }
+  );
+}
+
+function findRoute() {
+  const destination =
+    document.getElementById('destination').value.trim();
+
+  const mobility =
+    document.getElementById('mobility').value;
+
+  if (!destination) {
+    message('Сначала введи место назначения.');
+    return;
+  }
+
+  if (!userPosition) {
+    message('Сначала определи своё местоположение.');
+    return;
+  }
+
+  message(
+    'Для построения реального маршрута нужно подключить сервис навигации и проверить данные о доступности. Пока доступен только предварительный режим.'
+  );
+}
+
+function speakStatus() {
+  if (!('speechSynthesis' in window)) {
+    message('Голосовое сопровождение не поддерживается.');
+    return;
+  }
+
+  speechSynthesis.cancel();
+
+  const text = userPosition
+    ? 'Ваше местоположение определено. Введите пункт назначения для продолжения.'
+    : 'Добро пожаловать в ALLPATH. Сначала определите своё местоположение.';
+
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = 'ru-RU';
+  speechSynthesis.speak(utterance);
+}
+
+</script>
+</body>
+</html> ПО
+
+
+
+
+
