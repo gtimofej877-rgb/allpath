@@ -9,222 +9,151 @@
 
 <style>
 :root {
-  --bg: #080909;
-  --panel: #151817;
+  --bg: #080a09;
+  --panel: #151a17;
   --lime: #caff35;
-  --muted: #858b83;
-  --border: #292e29;
+  --muted: #929b93;
+  --border: #29312b;
 }
-
 * { box-sizing: border-box; }
-
+html { scroll-behavior: smooth; background: #050605; }
 body {
   margin: 0;
-  background: var(--bg);
-  color: white;
+  background: #050605;
+  color: #f5f7f4;
   font-family: Arial, sans-serif;
 }
-
+.app-shell {
+  width: min(100%, 480px);
+  min-height: 100vh;
+  margin: 0 auto;
+  background: var(--bg);
+  border-left: 1px solid #202620;
+  border-right: 1px solid #202620;
+  padding-bottom: calc(82px + env(safe-area-inset-bottom));
+  overflow: hidden;
+}
 header {
+  height: 66px;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 22px 6%;
+  padding: 0 20px;
+  background: #0c100d;
   border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  z-index: 1000;
 }
-
-.logo {
-  font-size: 25px;
-  font-weight: 900;
-  letter-spacing: 3px;
-}
-
+.logo { font-size: 22px; font-weight: 900; letter-spacing: 2px; }
 .logo span { color: var(--lime); }
-
 .status {
   color: var(--lime);
-  font-size: 12px;
+  font-size: 10px;
+  letter-spacing: .7px;
+  border: 1px solid #46552c;
+  border-radius: 20px;
+  padding: 7px 9px;
 }
-
-main {
-  max-width: 1250px;
-  margin: auto;
-  padding: 35px 20px;
-}
-
-h1 {
-  font-size: clamp(30px, 5vw, 55px);
-  margin: 10px 0;
-  letter-spacing: -2px;
-}
-
+main { width: 100%; margin: 0 auto; padding: 16px 14px 26px; }
+h1 { font-size: 25px; line-height: 1.12; margin: 4px 4px 6px; letter-spacing: -.8px; }
 h1 span { color: var(--lime); }
-
-.subtitle {
-  color: var(--muted);
-  margin-bottom: 28px;
-}
-
-.layout {
-  display: grid;
-  grid-template-columns: 330px 1fr;
-  gap: 20px;
-}
-
+.subtitle { color: var(--muted); font-size: 13px; margin: 0 4px 14px; line-height: 1.5; }
+.layout { display: flex; flex-direction: column; gap: 12px; }
 .panel {
-  background: linear-gradient(145deg,#202522,#101311);
+  background: linear-gradient(145deg,#1b211d,#111612);
   border: 1px solid var(--border);
-  border-radius: 22px;
-  padding: 22px;
-  box-shadow: 0 15px 40px #0009;
+  border-radius: 20px;
+  padding: 15px;
+  box-shadow: 0 12px 30px #0007;
 }
-
-h3 { margin-top: 0; }
-
-label {
-  display: block;
-  color: var(--muted);
-  font-size: 12px;
-  margin: 18px 0 8px;
-}
-
+h3 { margin: 0 0 8px; font-size: 17px; }
+label { display: block; color: var(--muted); font-size: 11px; margin: 12px 0 6px; }
 input, select {
-  width: 100%;
-  padding: 14px;
-  border-radius: 12px;
-  background: #090b09;
-  border: 1px solid #343a34;
-  color: white;
-  font-size: 14px;
+  width: 100%; min-height: 46px; padding: 12px;
+  border-radius: 12px; background: #090d0a;
+  border: 1px solid #343e36; color: white; font-size: 14px;
 }
-
-button {
-  cursor: pointer;
-  border: none;
-  border-radius: 12px;
-  padding: 14px;
-  font-weight: bold;
-  font-size: 14px;
-}
-
-.primary {
-  background: var(--lime);
-  color: #101400;
-  width: 100%;
-  margin-top: 15px;
-}
-
-.secondary {
-  background: #292e29;
-  color: white;
-  width: 100%;
-  margin-top: 10px;
-  border: 1px solid #414841;
-}
-
-button:hover { filter: brightness(1.12); }
-
+button { cursor: pointer; border: 0; border-radius: 13px; min-height: 46px; padding: 12px 14px; font-weight: 800; font-size: 12px; }
+.primary { background: var(--lime); color: #101500; width: 100%; margin-top: 13px; }
+.secondary { background: #292f2b; color: white; width: 100%; margin-top: 8px; border: 1px solid #414a43; }
+button:hover { filter: brightness(1.1); }
 .map-panel {
-  padding: 10px;
-  min-height: 480px;
-  position: relative;
-  overflow: hidden;
+  order: 0; padding: 8px; min-height: 0; height: auto;
+  position: relative; overflow: hidden;
 }
-
-#map {
-  width: 100%;
-  height: 480px;
-  border-radius: 15px;
-  background: #dce5e8;
-}
-
+#map { width: 100%; height: min(49vh, 430px); min-height: 320px; border-radius: 14px; background: #dce5e8; }
 .map-tag {
-  position: absolute;
-  z-index: 500;
-  top: 22px;
-  left: 22px;
-  background: #101510e8;
-  border: 1px solid #48513d;
-  border-radius: 10px;
-  padding: 10px 14px;
-  color: var(--lime);
-  font-size: 12px;
+  position: absolute; z-index: 5; top: 17px; left: 17px;
+  background: #101510ed; border: 1px solid #48513d;
+  border-radius: 10px; padding: 8px 11px; color: var(--lime); font-size: 10px;
 }
-
-.info {
-  margin-top: 15px;
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 1.6;
-}
-
-.places {
-  margin-top: 25px;
-}
-
+#message { margin-top: 12px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.places { margin-top: 24px; }
+.places h2 { margin: 0 4px 5px; font-size: 19px; }
+.places > .subtitle { margin-bottom: 12px; }
 .place-grid {
-  display: grid;
-  grid-template-columns: repeat(3,1fr);
-  gap: 15px;
+  display: flex; gap: 11px; overflow-x: auto;
+  padding: 2px 1px 12px; scroll-snap-type: x mandatory;
 }
-
 .place {
-  background: linear-gradient(145deg,#202520,#111411);
-  border: 1px solid var(--border);
-  border-radius: 18px;
-  padding: 20px;
-  box-shadow: 0 10px 25px #0008;
+  flex: 0 0 82%; scroll-snap-align: start;
+  background: linear-gradient(145deg,#202820,#121713);
+  border: 1px solid var(--border); border-radius: 17px;
+  padding: 16px; box-shadow: 0 8px 20px #0007;
 }
-
-.place .symbol {
-  font-size: 28px;
-  color: var(--lime);
-}
-
-.rating {
-  color: var(--lime);
-  margin-top: 12px;
-}
-
+.place .symbol { font-size: 25px; color: var(--lime); }
+.rating { color: var(--lime); margin-top: 10px; font-size: 13px; }
 .place small { color: var(--muted); }
-
-footer {
-  text-align: center;
-  padding: 35px;
-  color: #777;
-  font-size: 12px;
+.info { margin-top: 10px; color: var(--muted); font-size: 12px; line-height: 1.55; }
+footer { text-align: center; padding: 20px; color: #777; font-size: 10px; }
+.bottom-nav {
+  position: fixed; z-index: 1100; bottom: 0;
+  left: 50%; transform: translateX(-50%);
+  width: min(100%, 480px);
+  min-height: 66px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
+  display: grid; grid-template-columns: repeat(3,1fr); gap: 6px;
+  background: #101511f5; border-top: 1px solid #303a31;
+  backdrop-filter: blur(14px);
 }
-
-@media (max-width: 800px) {
-  .layout { grid-template-columns: 1fr; }
-  .place-grid { grid-template-columns: 1fr; }
-  #map { height: 380px; }
-  header { padding: 18px; }
+.bottom-nav a {
+  color: #9da69e; text-decoration: none; text-align: center;
+  font-size: 10px; font-weight: 700; padding: 8px 3px;
+  border-radius: 10px;
+}
+.bottom-nav a:first-child { color: var(--lime); background: #caff3512; }
+.bottom-nav span { display: block; font-size: 18px; margin-bottom: 3px; }
+@media (min-width: 700px) {
+  body { padding: 18px 0; }
+  .app-shell { min-height: calc(100vh - 36px); border-radius: 28px; box-shadow: 0 20px 70px #000b; }
+  header { border-radius: 28px 28px 0 0; }
+  .bottom-nav { bottom: 18px; border-radius: 0 0 28px 28px; }
 }
 </style>
 </head>
 
 <body>
 
+<div class="app-shell">
 <header>
   <div class="logo">ALL<span>PATH</span></div>
-  <div class="status">● ACCESSIBLE MOBILITY</div>
+  <div class="status">● ДОСТУПНАЯ СРЕДА</div>
 </header>
 
 <main>
-
-<h1>MOVE WITHOUT <span>LIMITS.</span></h1>
-<p class="subtitle">
-Your city. Your route. Your freedom.
-</p>
+<h1>Твой город. <span>Твой маршрут.</span></h1>
+<p class="subtitle">Свобода передвижения начинается здесь.</p>
 
 <div class="layout">
+<section class="panel map-panel" id="home">
+  <div class="map-tag">3D-КАРТА · КАЛИНИНГРАД</div>
+  <div id="map"></div>
+</section>
 
-<section class="panel">
-  <h3>Построить маршрут</h3>
-
+<section class="panel" id="route">
+  <h3>Куда направимся?</h3>
   <label>Место назначения</label>
-  <input id="destination" placeholder="Например, Rijksmuseum">
+  <input id="destination" placeholder="Введите адрес или место">
 
   <label>Способ передвижения</label>
   <select id="mobility">
@@ -240,33 +169,14 @@ Your city. Your route. Your freedom.
     <option>Минимум препятствий</option>
   </select>
 
-  <button class="primary" onclick="findRoute()">
-
-
-СТРОИТЬ МАРШРУТ ↗
-  </button>
-
-  <button class="secondary" onclick="locateUser()">
-    ◎ МОЁ МЕСТОПОЛОЖЕНИЕ
-  </button>
-
-  <button class="secondary" onclick="speakStatus()">
-    ◖ ГОЛОСОВОЙ ПОМОЩНИК
-  </button>
-
-  <div class="info" id="message">
-    Определи своё местоположение, чтобы начать.
-  </div>
+  <button class="primary" onclick="findRoute()">ПОСТРОИТЬ МАРШРУТ ↗</button>
+  <button class="secondary" onclick="locateUser()">◎ МОЁ МЕСТОПОЛОЖЕНИЕ</button>
+  <button class="secondary" onclick="speakStatus()">◖ ГОЛОСОВОЙ ПОМОЩНИК</button>
+  <div class="info" id="message">Определи своё местоположение, чтобы начать.</div>
 </section>
-
-<section class="panel map-panel">
-  <div class="map-tag">3D CITY NAVIGATION</div>
-  <div id="map"></div>
-</section>
-
 </div>
 
-<section class="places">
+<section class="places" id="places">
 <h2>Доступные места</h2>
 <p class="subtitle">
 Изучай места и информацию об их доступности.
@@ -303,9 +213,13 @@ Your city. Your route. Your freedom.
 
 </main>
 
-<footer>
-  ALLPATH © 2026 · ACCESSIBILITY FOR EVERYONE
-</footer>
+<footer>ALLPATH · ДОСТУПНАЯ НАВИГАЦИЯ ДЛЯ ВСЕХ</footer>
+<nav class="bottom-nav" aria-label="Основная навигация">
+  <a href="#home"><span>⌖</span>Карта</a>
+  <a href="#route"><span>➤</span>Маршрут</a>
+  <a href="#places"><span>◇</span>Места</a>
+</nav>
+</div>
 
 <script src="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.js"></script>
 
