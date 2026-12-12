@@ -318,6 +318,47 @@ body.light-theme .maplibregl-ctrl-group button span { filter:none; }
 body.light-theme .maplibregl-ctrl-attrib { background:#ffffffe8 !important; color:#33434b !important; }
 .map-fab.active { background:#caff35; color:#142000; border-color:#dfff77; }
 
+
+/* Global application themes */
+:root { color-scheme: dark; --app-bg:#080a09; --app-panel:#151a17; --app-panel-2:#1b211d; --app-text:#f5f7f4; --app-muted:#929b93; --app-border:#29312b; --app-input:#090d0a; --app-nav:#101511f5; --app-shadow:#0007; }
+body, html { background:var(--app-bg); color:var(--app-text); }
+.app-shell { background:var(--app-bg); color:var(--app-text); }
+header { background:var(--app-panel); border-color:var(--app-border); }
+.panel, #route { background:linear-gradient(145deg,var(--app-panel-2),var(--app-panel)); border-color:var(--app-border); color:var(--app-text); }
+label, .subtitle, .info, #message, .place small { color:var(--app-muted); }
+input, select { background:var(--app-input); color:var(--app-text); border-color:var(--app-border); }
+.secondary { background:var(--app-panel-2); color:var(--app-text); border-color:var(--app-border); }
+.place { background:linear-gradient(145deg,var(--app-panel-2),var(--app-panel)); border-color:var(--app-border); color:var(--app-text); }
+.bottom-nav { background:var(--app-nav); border-color:var(--app-border); }
+.header-actions { display:flex; align-items:center; gap:7px; }
+.theme-switch { min-height:34px; padding:6px 9px; border-radius:20px; background:var(--app-panel-2); border:1px solid var(--app-border); color:var(--app-text); font-size:12px; }
+.theme-switch span { font-size:9px; letter-spacing:.4px; }
+body.light-theme {
+  color-scheme:light;
+  --app-bg:#edf2f4; --app-panel:#ffffff; --app-panel-2:#f7fafb; --app-text:#172027;
+  --app-muted:#596a74; --app-border:#cbd6dc; --app-input:#ffffff; --app-nav:#fffffff5; --app-shadow:#52616b18;
+}
+body.light-theme, body.light-theme html { background:var(--app-bg); color:var(--app-text); }
+body.light-theme .app-shell { background:var(--app-bg); color:var(--app-text); }
+body.light-theme header { background:var(--app-panel); border-color:var(--app-border); }
+body.light-theme .panel, body.light-theme #route, body.light-theme .place {
+  background:linear-gradient(145deg,#ffffff,#f0f4f6); border-color:var(--app-border);
+  color:var(--app-text); box-shadow:0 8px 24px #52616b16;
+}
+body.light-theme label, body.light-theme .subtitle, body.light-theme .info,
+body.light-theme #message, body.light-theme .place small { color:var(--app-muted); }
+body.light-theme input, body.light-theme select { background:#fff; color:#172027; border-color:#c3d0d7; }
+body.light-theme .secondary { background:#e5ecef; color:#172027; border-color:#c5d1d7; }
+body.light-theme .bottom-nav { background:#fffffff5; border-color:#cbd6dc; box-shadow:0 -8px 24px #52616b12; }
+body.light-theme .bottom-nav a { color:#53636c; }
+body.light-theme .bottom-nav a:first-child { color:#466500; background:#b9e93638; }
+body.light-theme .theme-switch { background:#f0f4f5; color:#26343b; border-color:#c5d1d7; }
+body.light-theme .map-panel { background:#e5ecef; border-color:#c5d1d7; }
+body.light-theme .map-tag { background:#ffffffed; color:#456300; border-color:#b9ca8a; }
+body.light-theme .map-fab { background:#fffffff0; color:#29363c; border-color:#c4d0d5; }
+body.light-theme .route-stat { background:#f1f5f6; border-color:#d6e0e3; }
+body.light-theme .route-step { color:#26343b; border-color:#d7e0e3; }
+
 </style>
 </head>
 
@@ -326,7 +367,7 @@ body.light-theme .maplibregl-ctrl-attrib { background:#ffffffe8 !important; colo
 <div class="app-shell">
 <header>
   <div class="logo">ALL<span>PATH</span></div>
-  <div class="status">● ДОСТУПНАЯ СРЕДА</div>
+  <div class="header-actions"><button class="theme-switch" id="themeToggle" type="button" aria-label="Переключить тему" title="Светлая тема" onclick="toggleTheme()">☼ <span>ТЕМА</span></button><div class="status">● ДОСТУПНАЯ СРЕДА</div></div>
 </header>
 
 <main>
@@ -338,7 +379,6 @@ body.light-theme .maplibregl-ctrl-attrib { background:#ffffffe8 !important; colo
   <div class="map-tag">3D-КАРТА · КАЛИНИНГРАД</div>
   <div id="map"></div>
   <div class="map-fab-stack">
-    <button class="map-fab" id="themeToggle" type="button" aria-label="Переключить тему" title="Светлая / тёмная тема" onclick="toggleTheme()">☼</button>
     <button class="map-fab" id="firstPersonToggle" type="button" aria-label="Режим от первого лица" title="Режим от первого лица" onclick="toggleFirstPerson()">➤</button>
     <button class="map-fab" type="button" aria-label="Моё местоположение" onclick="locateUser()">⌖</button>
     <button class="map-fab" type="button" aria-label="Изменить наклон карты" onclick="toggleMapTilt()">◇</button>
@@ -462,7 +502,7 @@ let userMarker = null;
 let firstPersonEnabled = false;
 let locationWatchId = null;
 let lastHeading = -18;
-let currentTheme = 'dark';
+let currentTheme = localStorage.getItem('allpath-theme') === 'light' ? 'light' : 'dark';
 
 function message(text) {
   document.getElementById('message').textContent = text;
@@ -552,7 +592,8 @@ map.on('load', () => {
     }
   }, firstLabel ? firstLabel.id : undefined);
 
-  applyMapTheme(currentTheme);\n  message('3D-карта Калининграда загружена. Можно переключить тему или включить режим от первого лица.');
+  applyMapTheme(currentTheme);
+  message('3D-карта Калининграда загружена. Можно переключить тему или включить режим от первого лица.');
 });
 
 map.on('error', event => {
@@ -563,10 +604,17 @@ map.on('error', event => {
 function applyMapTheme(theme) {
   currentTheme = theme;
   document.body.classList.toggle('light-theme', theme === 'light');
+  localStorage.setItem('allpath-theme', theme);
+  const toggle = document.getElementById('themeToggle');
+  if (toggle) {
+    toggle.innerHTML = theme === 'dark' ? '☼ <span>СВЕТЛАЯ</span>' : '☾ <span>ТЁМНАЯ</span>';
+    toggle.title = theme === 'dark' ? 'Включить светлую тему' : 'Включить тёмную тему';
+    toggle.setAttribute('aria-label', toggle.title);
+  }
   if (!map || !map.isStyleLoaded()) return;
   const colors = theme === 'light'
-    ? { background:'#e8eef1', water:'#b9d5e2', green:'#dce8d9', land:'#e2e8e9', building:'#c2cbd1', major:'#8b9aa3', minor:'#b0bbc1', casing:'#f5f7f8', label:'#26343b', halo:'#f5f8f9' }
-    : { background:'#111518', water:'#202a31', green:'#17201d', land:'#171c20', building:'#343c44', major:'#77828b', minor:'#505b64', casing:'#252d33', label:'#ffffff', halo:'#17211b' };
+    ? { background:'#e8eef1', water:'#b9d5e2', green:'#dce8d9', land:'#e2e8e9', building:'#c2cbd1', major:'#8b9aa3', minor:'#b0bbc1', casing:'#f5f7f8', label:'#26343b', halo:'#f5f8f9', extrusion:'#b7c2c9' }
+    : { background:'#111518', water:'#202a31', green:'#17201d', land:'#171c20', building:'#343c44', major:'#77828b', minor:'#505b64', casing:'#252d33', label:'#ffffff', halo:'#17211b', extrusion:'#858e98' };
   map.getStyle().layers.forEach(layer => {
     const id = (layer.id || '').toLowerCase();
     if (layer.type === 'background') map.setPaintProperty(layer.id,'background-color',colors.background);
@@ -585,10 +633,7 @@ function applyMapTheme(theme) {
       map.setPaintProperty(layer.id,'text-halo-color',colors.halo);
     }
   });
-  const buildings = map.getLayer('allpath-3d-buildings');
-  if (buildings) map.setPaintProperty('allpath-3d-buildings','fill-extrusion-color',theme === 'light' ? '#b7c2c9' : '#858e98');
-  const toggle = document.getElementById('themeToggle');
-  if (toggle) { toggle.textContent = theme === 'dark' ? '☼' : '☾'; toggle.title = theme === 'dark' ? 'Включить светлую тему' : 'Включить тёмную тему'; }
+  if (map.getLayer('allpath-3d-buildings')) map.setPaintProperty('allpath-3d-buildings','fill-extrusion-color',colors.extrusion);
 }
 function toggleTheme() {
   applyMapTheme(currentTheme === 'dark' ? 'light' : 'dark');
