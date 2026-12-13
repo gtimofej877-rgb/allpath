@@ -678,9 +678,14 @@ const map = new maplibregl.Map({
   pitch: 0,
   bearing: 0,
   maxPitch: 75,
-  canvasContextAttributes: { antialias: true },
-  attributionControl: true,
-  antialias: true
+  // Lower GPU load on high-density mobile screens while keeping the map crisp.
+  pixelRatio: Math.min(window.devicePixelRatio || 1, 1.5),
+  // Avoid expensive multisample antialiasing and label fade animations.
+  fadeDuration: 0,
+  crossSourceCollisions: false,
+  renderWorldCopies: false,
+  refreshExpiredTiles: false,
+  attributionControl: true
 });
 
 map.addControl(new maplibregl.NavigationControl({
@@ -696,6 +701,7 @@ let userMarker = null;
 let firstPersonEnabled = false;
 let locationWatchId = null;
 let lastHeading = 0;
+let lastFollowPosition = null;
 let mapMode = '2d';
 let obstaclePickMode = false;
 let pendingObstacleMarker = null;
@@ -889,7 +895,8 @@ function toggleFirstPerson() {
   if (!firstPersonEnabled) {
     if (locationWatchId !== null) navigator.geolocation.clearWatch(locationWatchId);
     locationWatchId = null;
-    map.easeTo({ pitch:mapMode === '3d' ? 48 : 0, zoom:16.5, bearing:mapMode === '3d' ? -12 : 0, duration:700 });
+    lastFollowPosition = null;
+    map.easeTo({ pitch:mapMode === '3d' ? 48 : 0, zoom:16.5, bearing:mapMode === '3d' ? -12 : 0, duration:500 });
     message('Обычный режим карты включён.');
     return;
   }
@@ -901,7 +908,13 @@ function toggleFirstPerson() {
     if (typeof position.coords.heading === 'number' && !Number.isNaN(position.coords.heading)) lastHeading = position.coords.heading;
     if (userMarker) userMarker.setLngLat(userPosition);
     else userMarker = new maplibregl.Marker({color:'#caff35'}).setLngLat(userPosition).addTo(map);
-    map.easeTo({ center:userPosition, zoom:18.2, pitch:74, bearing:lastHeading, duration:650, essential:true });
+    const movedEnough = !lastFollowPosition ||
+      new maplibregl.LngLat(lastFollowPosition[0], lastFollowPosition[1])
+        .distanceTo(new maplibregl.LngLat(userPosition[0], userPosition[1])) >= 3;
+    if (movedEnough) {
+      lastFollowPosition = userPosition.slice();
+      map.easeTo({ center:userPosition, zoom:18.2, pitch:74, bearing:lastHeading, duration:420, essential:true });
+    }
     message('Навигационная камера следует за вашим местоположением. Компас зависит от GPS-устройства.');
   }, () => {
     message('Не удалось получить GPS. Проверь разрешение на геолокацию.');
