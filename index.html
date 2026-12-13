@@ -414,6 +414,133 @@ button:disabled { cursor:wait; opacity:.65; }
 .obstacle-tools .info { margin-bottom:0; }
 .maplibregl-popup-content { border-radius:12px; padding:11px 13px; font:12px Arial,sans-serif; max-width:240px; }
 
+
+/* Refined light palette: soft sage surfaces, deep readable text, lime accents. */
+body.light-theme {
+  --app-bg:#edf1eb;
+  --app-panel:#fbfcf8;
+  --app-panel-2:#e8eee5;
+  --app-text:#1c2a22;
+  --app-muted:#617066;
+  --app-border:#d1dbcf;
+  --app-input:#ffffff;
+  --app-nav:#f9fbf7f5;
+  --app-shadow:#263b2d16;
+  background:var(--app-bg);
+  color:var(--app-text);
+}
+body.light-theme .app-shell { background:var(--app-bg); color:var(--app-text); }
+body.light-theme header {
+  background:#fbfcf8;
+  border-color:#d5dfd2;
+  box-shadow:0 3px 16px #3043320a;
+}
+body.light-theme .status {
+  color:#48651b;
+  background:#eff6df;
+  border-color:#c7d99e;
+}
+body.light-theme .panel,
+body.light-theme #route,
+body.light-theme .place {
+  background:linear-gradient(145deg,#ffffff,#f6f9f3);
+  border-color:#d5dfd2;
+  color:#1c2a22;
+  box-shadow:0 9px 25px #30433212;
+}
+body.light-theme label,
+body.light-theme .subtitle,
+body.light-theme .info,
+body.light-theme #message,
+body.light-theme .place small { color:#617066; }
+body.light-theme input,
+body.light-theme select {
+  background:#ffffff;
+  color:#1c2a22;
+  border-color:#cbd7c9;
+}
+body.light-theme input::placeholder { color:#87948a; }
+body.light-theme .secondary {
+  background:#e8eee5;
+  color:#26372b;
+  border-color:#cbd8c8;
+}
+body.light-theme .secondary:hover,
+body.light-theme .favorite-chip:hover { background:#dfe9d8; }
+body.light-theme .feature-row {
+  background:#f1f5ed;
+  border-color:#d5dfd2;
+}
+body.light-theme .favorite-chip {
+  background:#e8eee5;
+  color:#26372b;
+  border-color:#cbd8c8;
+}
+body.light-theme .bottom-nav {
+  background:#f9fbf7f5;
+  border-color:#d2ddd0;
+  box-shadow:0 -8px 24px #30433212;
+}
+body.light-theme .bottom-nav a { color:#5c6c61; }
+body.light-theme .bottom-nav a:first-child {
+  color:#42620d;
+  background:#caff3538;
+}
+body.light-theme .theme-switch {
+  background:#e8eee5;
+  color:#344b2b;
+  border-color:#c2d2b5;
+}
+body.light-theme .map-panel { background:#e4ebe2; border-color:#cbd7c9; }
+body.light-theme .map-tag {
+  background:#fbfcf8ed;
+  color:#42620d;
+  border-color:#c5d5a4;
+}
+body.light-theme .map-fab {
+  background:#fbfcf8f2;
+  color:#26372b;
+  border-color:#cbd7c9;
+  box-shadow:0 5px 16px #263b2d20;
+}
+body.light-theme .map-fab.active {
+  background:#caff35;
+  color:#1b2a08;
+  border-color:#a8c94a;
+}
+body.light-theme .map-status {
+  background:#fbfcf8ed;
+  color:#26372b;
+  border-color:#cbd7c9;
+  box-shadow:0 4px 14px #263b2d12;
+}
+body.light-theme .maplibregl-ctrl-group {
+  background:#fbfcf8 !important;
+  border-color:#c6d2c4 !important;
+}
+body.light-theme .maplibregl-ctrl-group button { background-color:#fbfcf8 !important; }
+body.light-theme .maplibregl-ctrl-attrib {
+  background:#fbfcf8ed !important;
+  color:#46564b !important;
+}
+body.light-theme .maplibregl-ctrl-attrib a { color:#48651b !important; }
+body.light-theme .route-stat {
+  background:#edf3e9;
+  border-color:#d2ddcf;
+}
+body.light-theme .route-stat strong { color:#52751b; }
+body.light-theme .route-step { color:#293a2f; border-color:#d9e2d6; }
+body.light-theme .route-warning {
+  background:#fff6df;
+  border-color:#ead49a;
+  color:#72551a;
+}
+body.light-theme .maplibregl-popup-content {
+  background:#fbfcf8;
+  color:#1c2a22;
+}
+body.light-theme .maplibregl-popup-close-button { color:#344b3a; }
+
 </style>
 </head>
 
