@@ -400,6 +400,17 @@ button:disabled { cursor:wait; opacity:.65; }
   }
 }
 
+
+.feature-row { margin-top:12px; padding:11px; border:1px solid var(--app-border); border-radius:13px; background:var(--app-panel); }
+.feature-row > strong { display:block; font-size:12px; margin-bottom:8px; }
+.chip-list { display:flex; flex-wrap:wrap; gap:7px; }
+.favorite-chip { min-height:34px; padding:7px 10px; border-radius:18px; background:var(--app-panel-2); color:var(--app-text); border:1px solid var(--app-border); font-size:11px; }
+.voice-option { display:flex; align-items:center; gap:9px; margin:12px 0 4px; color:var(--app-muted); font-size:12px; }
+.voice-option input { width:18px; min-height:18px; accent-color:var(--lime); }
+.obstacle-tools select { margin-top:7px; }
+.obstacle-tools .info { margin-bottom:0; }
+.maplibregl-popup-content { border-radius:12px; padding:11px 13px; font:12px Arial,sans-serif; max-width:240px; }
+
 </style>
 </head>
 
@@ -417,13 +428,13 @@ button:disabled { cursor:wait; opacity:.65; }
 
 <div class="layout">
 <section class="panel map-panel" id="home">
-  <div class="map-tag">3D-КАРТА · КАЛИНИНГРАД</div>
+  <div class="map-tag" id="mapModeLabel">2D-КАРТА · КАЛИНИНГРАД</div>
   <div id="map"></div>
   <div id="mapStatus" class="map-status">Загружаем карту Калининграда…</div>
   <div class="map-fab-stack">
     <button class="map-fab" id="firstPersonToggle" type="button" aria-label="Режим от первого лица" title="Режим от первого лица" onclick="toggleFirstPerson()">➤</button>
     <button class="map-fab" type="button" aria-label="Моё местоположение" onclick="locateUser()">⌖</button>
-    <button class="map-fab" type="button" aria-label="Изменить наклон карты" onclick="toggleMapTilt()">◇</button>
+    <button class="map-fab" id="mapModeToggle" type="button" aria-label="Переключить режим 2D/3D" title="Включить 3D" onclick="toggleMapMode()">3D</button>
   </div>
   <div class="route-guidance" id="routeGuidance" aria-live="polite">
     <div class="next-turn">
@@ -451,7 +462,10 @@ button:disabled { cursor:wait; opacity:.65; }
   <button class="secondary" type="button" onclick="locateUser()">◎ ВЗЯТЬ МОЁ МЕСТОПОЛОЖЕНИЕ</button>
 
   <label>Куда направляемся?</label>
-  <input id="destination" placeholder="Введите адрес или место">
+  <input id="destination" list="addressSuggestions" autocomplete="off" placeholder="Введите адрес или место">
+  <datalist id="addressSuggestions"></datalist>
+  <div class="feature-row" id="favoritesPanel"><strong>Избранное</strong><div id="favoritesList" class="chip-list"><span class="info">Сохранённых мест пока нет.</span></div></div>
+  <button class="secondary" type="button" onclick="saveFavorite()">☆ СОХРАНИТЬ ЭТО МЕСТО</button>
 
   <label>Способ передвижения</label>
   <select id="mobility">
@@ -469,7 +483,9 @@ button:disabled { cursor:wait; opacity:.65; }
 
   <button class="primary" onclick="findRoute()">ПОСТРОИТЬ МАРШРУТ ↗</button>
   
+  <label class="voice-option"><input id="voiceAuto" type="checkbox"> Автоматически озвучивать первую инструкцию маршрута</label>
   <button class="secondary" onclick="speakStatus()">◖ ГОЛОСОВОЙ ПОМОЩНИК</button>
+  <div class="feature-row obstacle-tools"><strong>Препятствия на карте</strong><select id="obstacleType" aria-label="Тип препятствия"><option value="Ремонт или перекрытие">Ремонт или перекрытие</option><option value="Нет пандуса">Нет пандуса</option><option value="Лестница или высокий бордюр">Лестница или высокий бордюр</option><option value="Повреждённое покрытие">Повреждённое покрытие</option><option value="Другое препятствие">Другое препятствие</option></select><button class="secondary" type="button" onclick="enableObstaclePick()">＋ ОТМЕТИТЬ НА КАРТЕ</button><p class="info">Нажми кнопку, затем укажи место на карте. Пользовательские отметки не проверены и не являются подтверждением безопасности маршрута.</p></div>
   <div class="info" id="message">Определи своё местоположение, чтобы начать.</div>
 </section>
 </div>
@@ -527,8 +543,8 @@ const map = new maplibregl.Map({
   style: 'https://tiles.openfreemap.org/styles/liberty',
   center: [20.4522, 54.7104],
   zoom: 15.1,
-  pitch: 62,
-  bearing: -18,
+  pitch: 0,
+  bearing: 0,
   maxPitch: 75,
   canvasContextAttributes: { antialias: true },
   attributionControl: true,
@@ -547,7 +563,10 @@ let routeLine = null;
 let userMarker = null;
 let firstPersonEnabled = false;
 let locationWatchId = null;
-let lastHeading = -18;
+let lastHeading = 0;
+let mapMode = '2d';
+let obstaclePickMode = false;
+let pendingObstacleMarker = null;
 let currentTheme = localStorage.getItem('allpath-theme') === 'light' ? 'light' : 'dark';
 
 function message(text) {
@@ -583,7 +602,7 @@ function addMapEnhancements() {
   const style = map.getStyle();
   if (style && style.sources && style.sources.openmaptiles) {
     const firstLabel = style.layers.find(layer => layer.type === 'symbol' && layer.layout && layer.layout['text-field']);
-    if (!map.getLayer('allpath-3d-buildings')) {
+    if (mapMode === '3d' && !map.getLayer('allpath-3d-buildings')) {
       map.addLayer({
         id:'allpath-3d-buildings',
         source:'openmaptiles',
@@ -599,6 +618,7 @@ function addMapEnhancements() {
         }
       }, firstLabel ? firstLabel.id : undefined);
     }
+    if (mapMode === '2d' && map.getLayer('allpath-3d-buildings')) map.removeLayer('allpath-3d-buildings');
     if (!map.getLayer('allpath-house-numbers')) {
       map.addLayer({
         id:'allpath-house-numbers',
@@ -627,8 +647,8 @@ function addMapEnhancements() {
   }
   applyMapTheme(currentTheme);
   setMapStatus(usingRasterFallback
-    ? 'Карта загружена в резервном режиме. Номера домов недоступны в этом режиме.'
-    : 'Карта Калининграда загружена. Приблизь для 3D-зданий и номеров домов.');
+    ? 'Карта загружена в резервном режиме. Подписи адресов и 3D недоступны.'
+    : 'Карта Калининграда загружена. Приблизь для номеров домов.');
 }
 map.on('load', () => {
   baseMapLoaded = true;
@@ -737,11 +757,12 @@ function toggleFirstPerson() {
   if (!firstPersonEnabled) {
     if (locationWatchId !== null) navigator.geolocation.clearWatch(locationWatchId);
     locationWatchId = null;
-    map.easeTo({ pitch:62, zoom:16.5, bearing:-18, duration:700 });
+    map.easeTo({ pitch:mapMode === '3d' ? 48 : 0, zoom:16.5, bearing:mapMode === '3d' ? -12 : 0, duration:700 });
     message('Обычный режим карты включён.');
     return;
   }
   if (!navigator.geolocation) { firstPersonEnabled = false; if(button) button.classList.remove('active'); message('Геолокация не поддерживается браузером.'); return; }
+  if (mapMode !== '3d') { mapMode = '3d'; if (map.isStyleLoaded()) addMapEnhancements(); const modeButton=document.getElementById('mapModeToggle'); const modeLabel=document.getElementById('mapModeLabel'); if(modeButton) modeButton.textContent='2D'; if(modeLabel) modeLabel.textContent='3D-КАРТА · КАЛИНИНГРАД'; }
   message('Режим от первого лица включён. Ожидаем данные GPS…');
   locationWatchId = navigator.geolocation.watchPosition(position => {
     userPosition = [position.coords.longitude,position.coords.latitude];
@@ -755,9 +776,21 @@ function toggleFirstPerson() {
     toggleFirstPerson();
   }, { enableHighAccuracy:true, maximumAge:1000, timeout:15000 });
 }
-function toggleMapTilt() {
-  const tilted = map.getPitch() > 25;
-  map.easeTo({ pitch: tilted ? 0 : 62, bearing: tilted ? 0 : -18, duration: 650 });
+function toggleMapMode() {
+  mapMode = mapMode === '2d' ? '3d' : '2d';
+  const label = document.getElementById('mapModeLabel');
+  const button = document.getElementById('mapModeToggle');
+  if (label) label.textContent = (mapMode === '2d' ? '2D' : '3D') + '-КАРТА · КАЛИНИНГРАД';
+  if (button) { button.textContent = mapMode === '2d' ? '3D' : '2D'; button.title = mapMode === '2d' ? 'Включить 3D' : 'Включить 2D'; }
+  if (mapMode === '2d') {
+    if (map.getLayer('allpath-3d-buildings')) map.removeLayer('allpath-3d-buildings');
+    map.easeTo({ pitch:0, bearing:0, duration:550 });
+    message('Включён облегчённый режим 2D.');
+  } else {
+    if (map.isStyleLoaded()) addMapEnhancements();
+    map.easeTo({ pitch:48, bearing:-12, duration:650 });
+    message('Включён режим 3D.');
+  }
 }
 
 function locateUser() {
@@ -867,6 +900,7 @@ function showRouteDetails(trip) {
     steps.appendChild(row);
   });
   document.getElementById('routeGuidance').classList.add('active');
+  if (document.getElementById('voiceAuto')?.checked) speakNextTurn();
 }
 
 async function findRoute() {
@@ -967,7 +1001,7 @@ async function findRoute() {
       (bounds, point) => bounds.extend(point),
       new maplibregl.LngLatBounds(coordinates[0], coordinates[0])
     );
-    map.fitBounds(bounds, { padding: 55, pitch: 55, duration: 1100 });
+    map.fitBounds(bounds, { padding: 55, pitch: mapMode === '3d' ? 48 : 0, bearing: mapMode === '3d' ? -12 : 0, duration: 850 });
 
     showRouteDetails(data.trip);
     message('Маршрут построен. Проверь предупреждение о доступности перед поездкой.');
@@ -1028,6 +1062,111 @@ function speakStatus() {
   utterance.lang = 'ru-RU';
   speechSynthesis.speak(utterance);
 }
+
+
+/* Address suggestions: throttled to avoid excessive geocoding requests. */
+let suggestionTimer = null;
+let lastSuggestionQuery = '';
+const destinationInput = document.getElementById('destination');
+destinationInput.addEventListener('input', () => {
+  const query = destinationInput.value.trim();
+  clearTimeout(suggestionTimer);
+  if (query.length < 4 || query === lastSuggestionQuery) return;
+  suggestionTimer = setTimeout(async () => {
+    lastSuggestionQuery = query;
+    try {
+      const url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=5&countrycodes=ru&q=' + encodeURIComponent(query + ', Калининград');
+      const response = await fetch(url, { headers:{'Accept':'application/json'} });
+      if (!response.ok) return;
+      const results = await response.json();
+      const list = document.getElementById('addressSuggestions');
+      list.replaceChildren();
+      results.forEach(item => {
+        const option = document.createElement('option');
+        option.value = item.display_name;
+        list.appendChild(option);
+      });
+    } catch (error) { console.warn('Address suggestions unavailable:', error); }
+  }, 650);
+});
+
+/* Saved places stay on this device/browser. */
+function readFavorites() {
+  try { return JSON.parse(localStorage.getItem('allpath-favorites') || '[]').filter(item => item && typeof item.name === 'string'); }
+  catch (_) { return []; }
+}
+function renderFavorites() {
+  const host = document.getElementById('favoritesList');
+  const items = readFavorites();
+  host.replaceChildren();
+  if (!items.length) { const note=document.createElement('span'); note.className='info'; note.textContent='Сохранённых мест пока нет.'; host.appendChild(note); return; }
+  items.forEach(item => {
+    const button=document.createElement('button'); button.type='button'; button.className='favorite-chip'; button.textContent='☆ '+item.name;
+    button.addEventListener('click',()=>{ destinationInput.value=item.name; document.getElementById('route').scrollIntoView({behavior:'smooth'}); });
+    host.appendChild(button);
+  });
+}
+function saveFavorite() {
+  const name=destinationInput.value.trim();
+  if (!name) { message('Сначала введи адрес или место, которое нужно сохранить.'); return; }
+  const items=readFavorites();
+  if (!items.some(item=>item.name.toLowerCase()===name.toLowerCase())) {
+    items.push({name});
+    localStorage.setItem('allpath-favorites',JSON.stringify(items.slice(-20)));
+  }
+  renderFavorites(); message('Место добавлено в избранное на этом устройстве.');
+}
+renderFavorites();
+
+/* Building details are limited to properties actually supplied by the map tiles. */
+map.on('click', event => {
+  if (obstaclePickMode) {
+    obstaclePickMode=false;
+    const kind=document.getElementById('obstacleType').value;
+    const point=[event.lngLat.lng,event.lngLat.lat];
+    const reports=readObstacles();
+    reports.push({kind,coordinates:point,createdAt:Date.now()});
+    localStorage.setItem('allpath-obstacles',JSON.stringify(reports.slice(-100)));
+    renderObstacles();
+    new maplibregl.Popup().setLngLat(point).setText('Отметка: '+kind+'. Сообщение пользователя, не проверено.').addTo(map);
+    message('Отметка добавлена. Она сохранена только в этом браузере и не проверена.');
+    return;
+  }
+  const features=map.queryRenderedFeatures(event.point);
+  const building=features.find(feature => feature.layer && (
+    feature.layer.id==='allpath-3d-buildings' || feature.sourceLayer==='building' ||
+    (feature.layer.id||'').toLowerCase().includes('building')
+  ));
+  if (!building) return;
+  const p=building.properties||{};
+  const number=p.housenumber||p['addr:housenumber']||'';
+  const street=p.street||p['addr:street']||'';
+  const name=p.name||p['name:ru']||'';
+  const address=[street,number].filter(Boolean).join(', ');
+  const lines=[name,address,p['addr:city']||''].filter(Boolean);
+  const text=lines.length ? lines.join(' · ') : 'Здание на карте. Адрес в картографических данных не указан.';
+  new maplibregl.Popup({closeButton:true,maxWidth:'250px'}).setLngLat(event.lngLat).setText(text).addTo(map);
+});
+function enableObstaclePick() {
+  obstaclePickMode=true;
+  message('Режим отметки включён: нажми на карте в месте препятствия.');
+}
+function readObstacles() {
+  try { return JSON.parse(localStorage.getItem('allpath-obstacles')||'[]').filter(item=>item && Array.isArray(item.coordinates)); }
+  catch (_) { return []; }
+}
+let obstacleMarkers=[];
+function renderObstacles() {
+  obstacleMarkers.forEach(marker=>marker.remove()); obstacleMarkers=[];
+  readObstacles().forEach(item=>{
+    const marker=new maplibregl.Marker({color:'#e5a13a'})
+      .setLngLat(item.coordinates)
+      .setPopup(new maplibregl.Popup().setText(item.kind+' · отметка пользователя, не проверена'))
+      .addTo(map);
+    obstacleMarkers.push(marker);
+  });
+}
+map.on('load',renderObstacles);
 
 </script>
 </body>
