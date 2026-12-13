@@ -372,6 +372,34 @@ body.light-theme header { background:#fff; }
 body.light-theme .theme-switch { background:#f0f4f5; color:#26343b; border-color:#a9bd7a; }
 @media (max-width:380px) { .theme-switch span { display:none; } .header-actions { gap:5px; } .status { font-size:8px; padding:6px 7px; } }
 
+/* Smooth, restrained interaction motion */
+html { scroll-behavior:smooth; }
+button, input, select, .panel, .place, .bottom-nav a, .map-fab, .theme-switch {
+  transition:background-color .2s ease, color .2s ease, border-color .2s ease,
+    box-shadow .22s ease, transform .22s ease, opacity .2s ease, filter .2s ease;
+}
+button:active, .bottom-nav a:active { transform:scale(.97); }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible {
+  outline:2px solid var(--lime);
+  outline-offset:3px;
+}
+button:disabled { cursor:wait; opacity:.65; }
+.place:hover { transform:translateY(-2px); }
+.route-guidance.active { animation:route-panel-in .28s cubic-bezier(.2,.75,.25,1) both; }
+@keyframes route-panel-in {
+  from { opacity:0; transform:translateY(-8px); }
+  to { opacity:1; transform:translateY(0); }
+}
+.map-status { transition:opacity .2s ease, border-color .2s ease; }
+@media (prefers-reduced-motion:reduce) {
+  *, *::before, *::after {
+    scroll-behavior:auto !important;
+    animation-duration:.01ms !important;
+    animation-iteration-count:1 !important;
+    transition-duration:.01ms !important;
+  }
+}
+
 </style>
 </head>
 
@@ -553,27 +581,54 @@ function makeRasterFallback(theme) {
 }
 function addMapEnhancements() {
   const style = map.getStyle();
-  if (style && style.sources && style.sources.openmaptiles && !map.getLayer('allpath-3d-buildings')) {
+  if (style && style.sources && style.sources.openmaptiles) {
     const firstLabel = style.layers.find(layer => layer.type === 'symbol' && layer.layout && layer.layout['text-field']);
-    map.addLayer({
-      id:'allpath-3d-buildings',
-      source:'openmaptiles',
-      'source-layer':'building',
-      type:'fill-extrusion',
-      minzoom:14,
-      filter:['!=',['get','hide_3d'],true],
-      paint:{
-        'fill-extrusion-color': currentTheme === 'light' ? '#b7c2c9' : '#858e98',
-        'fill-extrusion-opacity':1,
-        'fill-extrusion-height':['interpolate',['linear'],['zoom'],13.5,0,14.5,['coalesce',['get','render_height'],9],16,['coalesce',['get','render_height'],14]],
-        'fill-extrusion-base':['interpolate',['linear'],['zoom'],13.5,0,14.5,['coalesce',['get','render_min_height'],0],16,['coalesce',['get','render_min_height'],0]]
-      }
-    }, firstLabel ? firstLabel.id : undefined);
+    if (!map.getLayer('allpath-3d-buildings')) {
+      map.addLayer({
+        id:'allpath-3d-buildings',
+        source:'openmaptiles',
+        'source-layer':'building',
+        type:'fill-extrusion',
+        minzoom:14,
+        filter:['!=',['get','hide_3d'],true],
+        paint:{
+          'fill-extrusion-color': currentTheme === 'light' ? '#b7c2c9' : '#858e98',
+          'fill-extrusion-opacity':1,
+          'fill-extrusion-height':['interpolate',['linear'],['zoom'],13.5,0,14.5,['coalesce',['get','render_height'],9],16,['coalesce',['get','render_height'],14]],
+          'fill-extrusion-base':['interpolate',['linear'],['zoom'],13.5,0,14.5,['coalesce',['get','render_min_height'],0],16,['coalesce',['get','render_min_height'],0]]
+        }
+      }, firstLabel ? firstLabel.id : undefined);
+    }
+    if (!map.getLayer('allpath-house-numbers')) {
+      map.addLayer({
+        id:'allpath-house-numbers',
+        source:'openmaptiles',
+        'source-layer':'housenumber',
+        type:'symbol',
+        minzoom:16,
+        layout:{
+          'text-field':['get','housenumber'],
+          'text-font':['Noto Sans Regular'],
+          'text-size':['interpolate',['linear'],['zoom'],16,10,19,13],
+          'text-anchor':'center',
+          'text-padding':2,
+          'text-max-width':6,
+          'text-allow-overlap':false,
+          'text-ignore-placement':false
+        },
+        paint:{
+          'text-color':currentTheme === 'light' ? '#26343b' : '#f4f7ef',
+          'text-halo-color':currentTheme === 'light' ? '#ffffff' : '#111819',
+          'text-halo-width':1.5,
+          'text-halo-blur':0.3
+        }
+      }, firstLabel ? firstLabel.id : undefined);
+    }
   }
   applyMapTheme(currentTheme);
   setMapStatus(usingRasterFallback
-    ? 'Карта загружена в резервном режиме.'
-    : 'Карта Калининграда загружена. Приблизь для 3D-зданий.');
+    ? 'Карта загружена в резервном режиме. Номера домов недоступны в этом режиме.'
+    : 'Карта Калининграда загружена. Приблизь для 3D-зданий и номеров домов.');
 }
 map.on('load', () => {
   baseMapLoaded = true;
@@ -667,6 +722,10 @@ function applyMapTheme(theme) {
     }
   });
   if (map.getLayer('allpath-3d-buildings')) map.setPaintProperty('allpath-3d-buildings','fill-extrusion-color',colors.extrusion);
+  if (map.getLayer('allpath-house-numbers')) {
+    map.setPaintProperty('allpath-house-numbers','text-color',colors.label);
+    map.setPaintProperty('allpath-house-numbers','text-halo-color',colors.halo);
+  }
 }
 function toggleTheme() {
   applyMapTheme(currentTheme === 'dark' ? 'light' : 'dark');
