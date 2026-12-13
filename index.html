@@ -112,7 +112,7 @@ footer { text-align: center; padding: 20px; color: #777; font-size: 10px; }
   left: 50%; transform: translateX(-50%);
   width: min(100%, 480px);
   min-height: 66px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
-  display: grid; grid-template-columns: repeat(3,1fr); gap: 6px;
+  display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 6px;
   background: #101511f5; border-top: 1px solid #303a31;
   backdrop-filter: blur(14px);
 }
@@ -123,6 +123,9 @@ footer { text-align: center; padding: 20px; color: #777; font-size: 10px; }
 }
 .bottom-nav a:first-child { color: var(--lime); background: #caff3512; }
 .bottom-nav span { display: block; font-size: 18px; margin-bottom: 3px; }
+.bottom-theme-switch { width:100%; min-width:0; min-height:48px; align-self:center; border-radius:12px; padding:6px 3px; font-size:10px; }
+.bottom-theme-switch span { font-size:9px; letter-spacing:0; margin:0; }
+.clear-route-button { margin-top:7px; }
 @media (min-width: 700px) {
   body { padding: 18px 0; }
   .app-shell { min-height: calc(100vh - 36px); border-radius: 28px; box-shadow: 0 20px 70px #000b; }
@@ -419,7 +422,7 @@ button:disabled { cursor:wait; opacity:.65; }
 <div class="app-shell">
 <header>
   <div class="logo">ALL<span>PATH</span></div>
-  <div class="header-actions"><button class="theme-switch" id="themeToggle" type="button" aria-label="Переключить тему" title="Светлая тема" onclick="toggleTheme()">☼ <span>ТЕМА</span></button><div class="status">● ДОСТУПНАЯ СРЕДА</div></div>
+  <div class="header-actions"><div class="status">● ДОСТУПНАЯ СРЕДА</div></div>
 </header>
 
 <main>
@@ -482,6 +485,7 @@ button:disabled { cursor:wait; opacity:.65; }
   </select>
 
   <button class="primary" onclick="findRoute()">ПОСТРОИТЬ МАРШРУТ ↗</button>
+  <button class="secondary clear-route-button" type="button" onclick="clearRoute()">✕ ОЧИСТИТЬ МАРШРУТ</button>
   
   <label class="voice-option"><input id="voiceAuto" type="checkbox"> Автоматически озвучивать первую инструкцию маршрута</label>
   <button class="secondary" onclick="speakStatus()">◖ ГОЛОСОВОЙ ПОМОЩНИК</button>
@@ -532,6 +536,7 @@ button:disabled { cursor:wait; opacity:.65; }
   <a href="#home"><span>⌖</span>Карта</a>
   <a href="#route"><span>➤</span>Маршрут</a>
   <a href="#places"><span>◇</span>Места</a>
+  <button class="theme-switch bottom-theme-switch" id="themeToggle" type="button" aria-label="Переключить тему" title="Включить светлую тему" onclick="toggleTheme()">☼ <span>СВЕТЛАЯ</span></button>
 </nav>
 </div>
 
@@ -815,7 +820,7 @@ function locateUser() {
         .setPopup(new maplibregl.Popup().setText('Ваше местоположение'))
         .addTo(map);
 
-      map.flyTo({ center:userPosition, zoom:firstPersonEnabled ? 18.2 : 16.5, pitch:firstPersonEnabled ? 74 : 62, bearing:lastHeading, essential:true });
+      map.flyTo({ center:userPosition, zoom:firstPersonEnabled ? 18.2 : 16.5, pitch:firstPersonEnabled ? 74 : (mapMode === '3d' ? 48 : 0), bearing:firstPersonEnabled ? lastHeading : (mapMode === '3d' ? -12 : 0), essential:true });
 
       message('Местоположение определено.');
     },
@@ -1042,8 +1047,11 @@ function clearRoute() {
     window.originMarker = null;
   }
   document.getElementById('routeGuidance').classList.remove('active');
+  document.getElementById('destination').value = '';
   activeManeuverText = '';
-  message('Маршрут сброшен. Можно построить новый.');
+  activeManeuverDistance = '';
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+  message('Маршрут очищен. Можно построить новый.');
 }
 
 function speakStatus() {
