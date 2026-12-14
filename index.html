@@ -608,7 +608,6 @@ body.light-theme .address-suggestion small { color:#617066; }
   <div id="map"></div>
   <div id="mapStatus" class="map-status">Загружаем карту Калининграда…</div>
   <div class="map-fab-stack">
-    <button class="map-fab" id="firstPersonToggle" type="button" aria-label="Режим от первого лица" title="Режим от первого лица" onclick="toggleFirstPerson()">➤</button>
     <button class="map-fab" type="button" aria-label="Моё местоположение" onclick="locateUser()">⌖</button>
     <button class="map-fab" id="mapModeToggle" type="button" aria-label="Переключить режим 2D/3D" title="Включить 3D" onclick="toggleMapMode()">3D</button>
   </div>
@@ -762,10 +761,8 @@ let fallbackStarted = false;
 let usingRasterFallback = false;
 let routeLine = null;
 let userMarker = null;
-let firstPersonEnabled = false;
 let locationWatchId = null;
 let lastHeading = 0;
-let lastFollowPosition = null;
 let mapMode = '2d';
 let activeTrip = null;
 let routeAlternatives = [];
@@ -962,92 +959,6 @@ function applyMapTheme(theme) {
 function toggleTheme() {
   applyMapTheme(currentTheme === 'dark' ? 'light' : 'dark');
 }
-function setFirstPersonButton(active) {
-  const button=document.getElementById('firstPersonToggle');
-  if(button){
-    button.classList.toggle('active',active);
-    button.textContent=active ? '1P ✓' : '➤';
-    button.title=active ? 'Выключить режим навигации 3D' : 'Режим навигации 3D';
-  }
-}
-function firstPersonCameraOptions(center, duration=650) {
-  const height=map.getContainer().clientHeight || 420;
-  return {
-    center,
-    zoom:18.6,
-    pitch:62,
-    bearing:lastHeading,
-    padding:{top:0,right:0,bottom:Math.round(height*0.34),left:0},
-    duration,
-    essential:true
-  };
-}
-function enableCompassHeading() {
-  if(window.__allpathCompassListening) return;
-  window.__allpathCompassListening=true;
-  window.addEventListener('deviceorientation',event=>{
-    if(!firstPersonEnabled) return;
-    let heading=null;
-    if(typeof event.webkitCompassHeading==='number' && Number.isFinite(event.webkitCompassHeading)){
-      heading=event.webkitCompassHeading;
-    } else if(event.absolute===true && typeof event.alpha==='number' && Number.isFinite(event.alpha)){
-      heading=(360-event.alpha+360)%360;
-    }
-    // GPS course remains preferable while moving; compass fills the stationary gap.
-    if(heading!==null && (!lastGpsPosition || !navigationActive)){
-      lastHeading=heading;
-      if(userPosition && firstPersonEnabled){
-        map.easeTo(firstPersonCameraOptions(userPosition,250));
-      }
-    }
-  },true);
-}
-function toggleFirstPerson() {
-  firstPersonEnabled=!firstPersonEnabled;
-  setFirstPersonButton(firstPersonEnabled);
-  if(!firstPersonEnabled){
-    lastFollowPosition=null;
-    map.easeTo({
-      pitch:mapMode==='3d'?48:0,
-      zoom:16.5,
-      bearing:mapMode==='3d'?-12:0,
-      padding:{top:0,right:0,bottom:0,left:0},
-      duration:550
-    });
-    if(!navigationActive && locationWatchId!==null){
-      navigator.geolocation.clearWatch(locationWatchId);
-      locationWatchId=null;
-    }
-    message('Обычный режим карты включён.');
-    return;
-  }
-  if(!navigator.geolocation){
-    firstPersonEnabled=false;
-    setFirstPersonButton(false);
-    message('Геолокация не поддерживается браузером.');
-    return;
-  }
-  mapMode='3d';
-  if(map.isStyleLoaded()) addMapEnhancements();
-  const modeButton=document.getElementById('mapModeToggle');
-  const modeLabel=document.getElementById('mapModeLabel');
-  if(modeButton) modeButton.textContent='2D';
-  if(modeLabel) modeLabel.textContent='НАВИГАЦИЯ 3D · КАЛИНИНГРАД';
-  enableCompassHeading();
-  if(userPosition){
-    map.easeTo(firstPersonCameraOptions(userPosition,900));
-  }
-  message('3D-навигация включена. Камера будет следовать за GPS и направлением движения.');
-  if(!navigationActive) startGpsWatch();
-}
-function calculateBearing(from, to) {
-  const rad = value => value * Math.PI / 180;
-  const deg = value => (value * 180 / Math.PI + 360) % 360;
-  const lon1=rad(from[0]), lon2=rad(to[0]), lat1=rad(from[1]), lat2=rad(to[1]);
-  const y=Math.sin(lon2-lon1)*Math.cos(lat2);
-  const x=Math.cos(lat1)*Math.sin(lat2)-Math.sin(lat1)*Math.cos(lat2)*Math.cos(lon2-lon1);
-  return deg(Math.atan2(y,x));
-}
 function startGpsWatch() {
   if(!navigator.geolocation){message('Геолокация не поддерживается.');return;}
   if(locationWatchId!==null) navigator.geolocation.clearWatch(locationWatchId);
@@ -1066,16 +977,6 @@ function startGpsWatch() {
     lastGpsPosition=next.slice();
     if(userMarker) userMarker.setLngLat(next);
     else userMarker=new maplibregl.Marker({color:'#caff35'}).setLngLat(next).addTo(map);
-    if(firstPersonEnabled){
-      const movedEnough=!lastFollowPosition ||
-        new maplibregl.LngLat(lastFollowPosition[0],lastFollowPosition[1]).distanceTo(new maplibregl.LngLat(next[0],next[1]))>=3;
-      if(movedEnough){
-        lastFollowPosition=next.slice();
-        map.easeTo(firstPersonCameraOptions(next,700));
-      }else if(map.getPitch()<55){
-        map.easeTo(firstPersonCameraOptions(next,500));
-      }
-    }
     if(navigationActive) updateNavigationProgress(next);
   },error=>{
     const reason=error&&error.code===1?'Разреши доступ к геопозиции в браузере.':'GPS временно недоступен. Проверь сигнал и разрешение геолокации.';
@@ -1123,8 +1024,7 @@ function locateUser() {
         .setPopup(new maplibregl.Popup().setText('Ваше местоположение'))
         .addTo(map);
 
-      if(firstPersonEnabled) map.flyTo(firstPersonCameraOptions(userPosition,900));
-      else map.flyTo({center:userPosition,zoom:mapMode==='3d'?16.5:16.5,pitch:mapMode==='3d'?48:0,bearing:mapMode==='3d'?-12:0,essential:true});
+      map.flyTo({center:userPosition,zoom:16.5,pitch:mapMode==='3d'?48:0,bearing:mapMode==='3d'?-12:0,essential:true});
 
       message('Местоположение определено.');
     },
@@ -1331,14 +1231,12 @@ function startNavigation() {
   document.getElementById('startNavigationButton').disabled=true;
   document.getElementById('stopNavigationButton').disabled=false;
   startGpsWatch();
-  if(!firstPersonEnabled) toggleFirstPerson();
   message('Навигация началась. GPS-сопровождение активно.');
 }
 function stopNavigation() {
   navigationActive=false;
   if(locationWatchId!==null) navigator.geolocation.clearWatch(locationWatchId);
   locationWatchId=null;
-  if(firstPersonEnabled){firstPersonEnabled=false;const b=document.getElementById('firstPersonToggle');if(b){b.classList.remove('active');b.textContent='➤';}}
   document.getElementById('startNavigationButton').disabled=false;
   document.getElementById('stopNavigationButton').disabled=true;
   document.getElementById('navLiveTitle').textContent='Навигация остановлена';
@@ -1387,7 +1285,6 @@ async function rerouteFromCurrentPosition() {
     const detail=document.getElementById('navLiveDetail');
     if(detail) detail.textContent='Маршрут обновлён от вашего текущего местоположения.';
     message('Маршрут перестроен.');
-    if(firstPersonEnabled) map.easeTo({center:userPosition,zoom:18.5,pitch:78,bearing:lastHeading,duration:500});
   }catch(error){message('Не удалось перестроить маршрут: '+error.message);}
   finally{rerouteInProgress=false;}
 }
