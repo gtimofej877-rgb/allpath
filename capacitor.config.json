@@ -8,5 +8,20 @@
   },
   "ios": {
     "contentInset": "automatic"
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 1800,
+      "backgroundColor": "#080a09",
+      "showSpinner": false
+    },
+    "StatusBar": {
+      "style": "DARK",
+      "backgroundColor": "#080a09",
+      "overlaysWebView": false
+    },
+    "Keyboard": {
+      "resize": "body"
+    }
   }
 }
