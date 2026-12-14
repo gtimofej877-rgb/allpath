@@ -671,6 +671,32 @@ body.light-theme #route{background:linear-gradient(150deg,#fff,#edf3f5);border-c
 body.light-theme #route .obstacle-tools{background:#f1f5f2;border-color:#d0dad2}
 body.light-theme .bottom-nav{background:rgba(255,255,255,.97);border-color:#d5dfe3}
 
+
+/* Four dedicated app screens */
+.app-screens{display:block!important}
+.app-screen{display:none!important;min-height:calc(100svh - 145px);animation:screen-enter .22s ease both}
+.app-screen.active{display:block!important}
+.app-screen .screen-heading{padding:7px 4px 12px}
+.screen-heading h1{display:block!important;margin:0 0 5px;font-size:23px;line-height:1.15}
+.screen-heading h1 span{color:var(--lime)}
+.screen-heading p{display:block!important;margin:0;color:var(--app-muted);font-size:12px;line-height:1.45}
+.app-screen #home,.app-screen #route,.app-screen #places{margin:0}
+.profile-card{margin-top:0}
+.profile-icon{font-size:34px;color:var(--lime)}
+.profile-card h2{font-size:20px;margin:8px 0}
+.profile-feature{display:flex;flex-direction:column;gap:5px;padding:13px 0;border-bottom:1px solid var(--app-border)}
+.profile-feature strong{font-size:13px}
+.profile-feature span{font-size:11px;line-height:1.5;color:var(--app-muted)}
+.bottom-nav{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+.bottom-nav .nav-tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;min-height:48px;padding:6px 2px;background:transparent;color:var(--app-muted);border:0;border-radius:12px;font-size:9px;font-weight:800}
+.bottom-nav .nav-tab span{font-size:19px;margin:0}
+.bottom-nav .nav-tab.active{background:#caff3520;color:var(--lime)}
+body.light-theme .bottom-nav .nav-tab.active{color:#466500;background:#b9e93645}
+.header-actions{gap:7px}
+.theme-switch{width:36px;min-width:36px;height:34px;min-height:34px;padding:4px;font-size:16px}
+.allpath-voice-widget{grid-column:auto!important}
+@keyframes screen-enter{from{opacity:.65;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+@media(min-width:700px){.app-screen{min-height:calc(100svh - 150px)}}
 </style>
 </head>
 
@@ -679,14 +705,16 @@ body.light-theme .bottom-nav{background:rgba(255,255,255,.97);border-color:#d5df
 <div class="app-shell">
 <header>
   <div class="logo">ALL<span>PATH</span></div>
-  <div class="header-actions"><div class="status">● ДОСТУПНАЯ СРЕДА</div></div>
+  <div class="header-actions"><div class="status">● ДОСТУПНАЯ СРЕДА</div><button class="theme-switch" id="themeToggle" type="button" aria-label="Переключить тему" title="Сменить тему" onclick="toggleTheme()">☼</button></div>
 </header>
 
 <main>
 <h1>Твой город. <span>Твой маршрут.</span></h1>
 <p class="subtitle">Свобода передвижения начинается здесь.</p>
 
-<div class="layout">
+<div class="layout app-screens">
+<section class="app-screen active" data-screen="map" aria-label="Карта">
+<div class="screen-heading"><h1>Карта</h1><p>Калининград · доступная навигация</p></div>
 <section class="panel map-panel" id="home">
   <div class="map-tag" id="mapModeLabel">2D-КАРТА · КАЛИНИНГРАД</div>
   <div id="map"></div>
@@ -720,7 +748,10 @@ body.light-theme .bottom-nav{background:rgba(255,255,255,.97);border-color:#d5df
     </div>
   </div>
 </section>
+</section>
 
+<section class="app-screen" data-screen="route" aria-label="Маршрут">
+<div class="screen-heading"><h1>Маршрут</h1><p>Построй путь с учётом условий доступности.</p></div>
 <section class="panel" id="route">
   <h3>Планируем поездку</h3>
   <label>Откуда выдвигаемся?</label>
@@ -766,8 +797,11 @@ body.light-theme .bottom-nav{background:rgba(255,255,255,.97);border-color:#d5df
   <div class="feature-row obstacle-tools"><strong>Препятствия на карте</strong><select id="obstacleType" aria-label="Тип препятствия"><option value="Ремонт или перекрытие">Ремонт или перекрытие</option><option value="Нет пандуса">Нет пандуса</option><option value="Лестница или высокий бордюр">Лестница или высокий бордюр</option><option value="Повреждённое покрытие">Повреждённое покрытие</option><option value="Другое препятствие">Другое препятствие</option></select><button class="secondary" type="button" onclick="enableObstaclePick()">＋ ОТМЕТИТЬ НА КАРТЕ</button><p class="info">Нажми кнопку, затем укажи место на карте. Пользовательские отметки не проверены и не являются подтверждением безопасности маршрута.</p></div>
   <div class="info" id="message">Определи своё местоположение, чтобы начать.</div>
 </section>
+</section>
 </div>
 
+<section class="app-screen" data-screen="places" aria-label="Места">
+<div class="screen-heading"><h1>Места</h1><p>Общественные места Калининграда.</p></div>
 <section class="places" id="places">
 <h2>Доступные места</h2>
 <p class="subtitle">
@@ -800,23 +834,49 @@ body.light-theme .bottom-nav{background:rgba(255,255,255,.97);border-color:#d5df
   <p class="info">Информация о доступности входа, залов и санитарных помещений требует подтверждения перед визитом.</p>
 </div>
 
+<section class="app-screen" data-screen="profile" aria-label="Профиль доступности">
+  <div class="screen-heading"><h1>Профиль <span>доступности</span></h1><p>Настрой ALLPATH под свои способы передвижения и восприятия информации.</p></div>
+  <div class="panel profile-card">
+    <div class="profile-icon">♿</div><h2>Мои настройки</h2>
+    <p class="info">Выбери подходящие режимы. Настройки сохраняются на этом устройстве.</p>
+    <div class="profile-feature"><strong>👁 Зрение</strong><span>Незрячий пользователь · Слабовидящий пользователь</span></div>
+    <div class="profile-feature"><strong>♿ Мобильность</strong><span>Без лестниц · Пандусы и лифты · Широкие тротуары</span></div>
+    <div class="profile-feature"><strong>👂 Слух и тактильность</strong><span>Глухой или слабослышащий · Слепоглухой · Вибросигналы</span></div>
+    <button class="primary" type="button" onclick="document.querySelector('.allpath-access-launcher')?.click()">ОТКРЫТЬ НАСТРОЙКИ ДОСТУПНОСТИ</button>
+    <div class="profile-feature"><strong>🎙 Голосовой помощник</strong><span>Переключатель и голосовые команды доступны в нижней панели.</span></div>
+    <button class="secondary" type="button" onclick="toggleTheme()">☼ Сменить тему оформления</button>
+  </div>
+</section>
 </div>
+</section>
 </section>
 
 </main>
 
 <footer>ALLPATH · ДОСТУПНАЯ НАВИГАЦИЯ ДЛЯ ВСЕХ</footer>
 <nav class="bottom-nav" aria-label="Основная навигация">
-  <a href="#home"><span>⌖</span>Карта</a>
-  <a href="#route"><span>➤</span>Маршрут</a>
-  <a href="#places"><span>◇</span>Места</a>
-  <button class="theme-switch bottom-theme-switch" id="themeToggle" type="button" aria-label="Переключить тему" title="Включить светлую тему" onclick="toggleTheme()">☼ <span>СВЕТЛАЯ</span></button>
+  <button type="button" class="nav-tab active" data-target="map" aria-current="page"><span>⌖</span>Карта</button>
+  <button type="button" class="nav-tab" data-target="route"><span>➤</span>Маршрут</button>
+  <button type="button" class="nav-tab" data-target="places"><span>◇</span>Места</button>
+  <button type="button" class="nav-tab" data-target="profile"><span>☷</span>Профиль</button>
 </nav>
 </div>
 
 <script src="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.js"></script>
 
 <script>
+/* Native-style tab navigation keeps the map and route state alive between screens. */
+function openAppScreen(name){
+  if(!['map','route','places','profile'].includes(name))return;
+  document.querySelectorAll('.app-screen').forEach(screen=>screen.classList.toggle('active',screen.dataset.screen===name));
+  document.querySelectorAll('.bottom-nav .nav-tab').forEach(tab=>{
+    const active=tab.dataset.target===name;tab.classList.toggle('active',active);
+    if(active)tab.setAttribute('aria-current','page');else tab.removeAttribute('aria-current');
+  });
+  localStorage.setItem('allpath-active-screen',name);
+  if(name==='map')requestAnimationFrame(()=>map.resize());
+  window.scrollTo({top:0,behavior:'instant'});
+}
 const map = new maplibregl.Map({
   container: 'map',
   style: 'https://tiles.openfreemap.org/styles/liberty',
@@ -977,7 +1037,7 @@ function applyMapTheme(theme) {
   localStorage.setItem('allpath-theme', theme);
   const toggle = document.getElementById('themeToggle');
   if (toggle) {
-    toggle.innerHTML = theme === 'dark' ? '☼ <span>СВЕТЛАЯ</span>' : '☾ <span>ТЁМНАЯ</span>';
+    toggle.textContent = theme === 'dark' ? '☼' : '☾';
     toggle.title = theme === 'dark' ? 'Включить светлую тему' : 'Включить тёмную тему';
     toggle.setAttribute('aria-label', toggle.title);
   }
@@ -1601,7 +1661,7 @@ function renderFavorites() {
   if (!items.length) { const note=document.createElement('span'); note.className='info'; note.textContent='Сохранённых мест пока нет.'; host.appendChild(note); return; }
   items.forEach(item => {
     const button=document.createElement('button'); button.type='button'; button.className='favorite-chip'; button.textContent='☆ '+item.name;
-    button.addEventListener('click',()=>{ destinationInput.value=item.name; document.getElementById('route').scrollIntoView({behavior:'smooth'}); });
+    button.addEventListener('click',()=>{ destinationInput.value=item.name; openAppScreen('route'); });
     host.appendChild(button);
   });
 }
