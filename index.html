@@ -635,7 +635,7 @@ main{padding:9px var(--app-gutter) 18px}
 .places>.subtitle{font-size:12px;margin:0 3px 10px}
 .place-grid{gap:10px;padding:2px 2px 12px}
 .place{flex-basis:88%;padding:15px;border-radius:18px}
-.bottom-nav{width:100%;max-width:520px;min-height:76px;grid-template-columns:repeat(5,minmax(0,1fr));align-items:stretch;gap:3px;padding:7px 7px calc(7px + env(safe-area-inset-bottom));background:rgba(12,17,13,.97);border-top:1px solid #303b32;box-shadow:0 -10px 30px #0008}
+.bottom-nav{width:100%;max-width:520px;min-height:76px;grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch;gap:3px;padding:7px 7px calc(7px + env(safe-area-inset-bottom));background:rgba(12,17,13,.97);border-top:1px solid #303b32;box-shadow:0 -10px 30px #0008}
 .bottom-nav a{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px;min-width:0;padding:5px 1px;font-size:9px;border-radius:13px;color:#aab4aa}
 .bottom-nav a span{font-size:20px;line-height:1;margin:0}
 .bottom-nav a:first-child{color:var(--lime);background:#caff3514}
@@ -784,6 +784,14 @@ body.light-theme .map-route-field input::placeholder { color:#657366; }
   .map-route-submit { min-height:40px; }
 }
 
+
+/* Map object information popup */
+.allpath-place-popup { min-width:190px; color:#17251b; font-family:inherit; }
+.allpath-place-popup strong { display:block; font-size:14px; line-height:1.3; }
+.allpath-place-popup p { margin:7px 0; font-size:11px; line-height:1.4; color:#526052; }
+.allpath-place-popup small { display:block; font-size:10px; line-height:1.4; color:#687568; }
+.allpath-place-popup .map-place-route { width:100%; min-height:38px; margin-top:10px; padding:8px; border-radius:9px; background:#caff35; color:#172000; font-size:10px; font-weight:900; }
+
 </style>
 </head>
 
@@ -893,44 +901,6 @@ body.light-theme .map-route-field input::placeholder { color:#657366; }
 </section>
 </section>
 
-<section class="app-screen" data-screen="places" aria-label="Места">
-<div class="screen-heading"><h1>Места</h1><p>Общественные места Калининграда.</p></div>
-<section class="places" id="places">
-<h2>Доступные места</h2>
-<p class="subtitle">
-Изучай места и информацию об их доступности.
-</p>
-
-<div class="place-grid">
-
-<div class="place">
-  <div class="symbol">▣</div>
-  <h3>Музей Мирового океана</h3>
-  <small>Музей · Калининград</small>
-  <div class="rating">♿ Доступность: уточняется</div>
-  <p class="info">Доступность набережной, корпусов и отдельных экспозиций может различаться. Перед посещением уточните условия у музея.</p>
-</div>
-
-<div class="place">
-  <div class="symbol">◈</div>
-  <h3>Музей янтаря</h3>
-  <small>Музей · Калининград</small>
-  <div class="rating">♿ Доступность: уточняется</div>
-  <p class="info">Условия входа и перемещения внутри здания необходимо уточнить у музея с учётом индивидуальных потребностей.</p>
-</div>
-
-<div class="place">
-  <div class="symbol">◇</div>
-  <h3>Филиал Третьяковской галереи</h3>
-  <small>Музей · Калининград</small>
-  <div class="rating">♿ Доступность: уточняется</div>
-  <p class="info">Информация о доступности входа, залов и санитарных помещений требует подтверждения перед визитом.</p>
-</div>
-
-</div>
-</section>
-</section>
-
 <section class="app-screen" data-screen="profile" aria-label="Профиль доступности">
   <div class="screen-heading"><h1>Профиль <span>доступности</span></h1><p>Настрой ALLPATH под свои способы передвижения и восприятия информации.</p></div>
   <div class="panel profile-card">
@@ -953,7 +923,6 @@ body.light-theme .map-route-field input::placeholder { color:#657366; }
 <nav class="bottom-nav" aria-label="Основная навигация">
   <button type="button" class="nav-tab active" data-target="map" aria-current="page"><span>⌖</span>Карта</button>
   <button type="button" class="nav-tab" data-target="route"><span>➤</span>Маршрут</button>
-  <button type="button" class="nav-tab" data-target="places"><span>◇</span>Места</button>
   <button type="button" class="nav-tab" data-target="profile"><span>☷</span>Профиль</button>
 </nav>
 </div>
@@ -963,7 +932,7 @@ body.light-theme .map-route-field input::placeholder { color:#657366; }
 <script>
 /* Native-style tab navigation keeps the map and route state alive between screens. */
 function openAppScreen(name){
-  if(!['map','route','places','profile'].includes(name))return;
+  if(!['map','route','profile'].includes(name))return;
   document.querySelectorAll('.app-screen[data-screen]').forEach(screen=>{
     const active=screen.dataset.screen===name;
     screen.classList.toggle('active',active);
@@ -1814,7 +1783,7 @@ function saveFavorite() {
 }
 renderFavorites();
 
-/* Building details are limited to properties actually supplied by the map tiles. */
+/* Tap a mapped building or point of interest to inspect its available map details. */
 map.on('click', event => {
   if (obstaclePickMode) {
     obstaclePickMode=false;
@@ -1829,19 +1798,53 @@ map.on('click', event => {
     return;
   }
   const features=map.queryRenderedFeatures(event.point);
-  const building=features.find(feature => feature.layer && (
-    feature.layer.id==='allpath-3d-buildings' || feature.sourceLayer==='building' ||
-    (feature.layer.id||'').toLowerCase().includes('building')
-  ));
-  if (!building) return;
-  const p=building.properties||{};
-  const number=p.housenumber||p['addr:housenumber']||'';
+  const feature=features.find(item=>{
+    const layerId=(item.layer?.id||'').toLowerCase();
+    const sourceLayer=(item.sourceLayer||'').toLowerCase();
+    return sourceLayer==='poi' || sourceLayer==='poi_label' ||
+      sourceLayer==='building' || sourceLayer==='housenumber' ||
+      layerId.includes('building') || layerId.includes('poi');
+  });
+  if(!feature)return;
+  const p=feature.properties||{};
+  const name=p.name||p['name:ru']||p.name_ru||'';
   const street=p.street||p['addr:street']||'';
-  const name=p.name||p['name:ru']||'';
+  const number=p.housenumber||p['addr:housenumber']||'';
   const address=[street,number].filter(Boolean).join(', ');
-  const lines=[name,address,p['addr:city']||''].filter(Boolean);
-  const text=lines.length ? lines.join(' · ') : 'Здание на карте. Адрес в картографических данных не указан.';
-  new maplibregl.Popup({closeButton:true,maxWidth:'250px'}).setLngLat(event.lngLat).setText(text).addTo(map);
+  const category=p.class||p.subclass||p.amenity||p.shop||p.tourism||p.building||'Здание или объект';
+  const title=name|| (address ? 'Здание по адресу' : 'Объект на карте');
+  const coordinates=[event.lngLat.lng,event.lngLat.lat];
+  const popupContent=document.createElement('div');
+  popupContent.className='allpath-place-popup';
+  const heading=document.createElement('strong');
+  heading.textContent=title;
+  popupContent.appendChild(heading);
+  const detail=document.createElement('p');
+  detail.textContent=[address,category].filter(Boolean).join(' · ') || 'Дополнительные сведения отсутствуют в картографических данных.';
+  popupContent.appendChild(detail);
+  const accessibility=document.createElement('small');
+  accessibility.textContent='Доступность объекта пока не подтверждена. Проверь условия перед посещением.';
+  popupContent.appendChild(accessibility);
+  const routeButton=document.createElement('button');
+  routeButton.type='button';
+  routeButton.className='map-place-route';
+  routeButton.textContent='Указать как пункт назначения';
+  routeButton.addEventListener('click',()=>{
+    const label=title+(address?' · '+address:'');
+    ['destination','mapDestination'].forEach(id=>{
+      const input=document.getElementById(id);
+      if(!input)return;
+      input.value=label;
+      input.dataset.lat=String(coordinates[1]);
+      input.dataset.lon=String(coordinates[0]);
+      input.dataset.selectedName=label;
+    });
+    openAppScreen('route');
+    message('Объект выбран как пункт назначения. Проверь настройки и построй маршрут.');
+  });
+  popupContent.appendChild(routeButton);
+  new maplibregl.Popup({closeButton:true,maxWidth:'280px'})
+    .setLngLat(event.lngLat).setDOMContent(popupContent).addTo(map);
 });
 function enableObstaclePick() {
   obstaclePickMode=true;
