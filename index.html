@@ -2079,7 +2079,7 @@ function setObstacleSyncStatus(text){const el=document.getElementById('obstacleS
 async function obstacleApi(path,options={}){
   const cfg=obstacleBackendConfig();
   if(!obstacleBackendReady())throw new Error('Общая база не настроена');
-  const response=await fetch(cfg.url+'/rest/v1/'+path,{...options,headers:{apikey:cfg.key,Authorization:'Bearer '+cfg.key,'Content-Type':'application/json',Prefer:'return=representation',...(options.headers||{})}});
+  const response=await fetch(cfg.url+'/rest/v1/'+path,{...options,headers:{apikey:cfg.key,...(cfg.key.startsWith('eyJ')?{Authorization:'Bearer '+cfg.key}:{}),'Content-Type':'application/json',Prefer:'return=representation',...(options.headers||{})}});
   if(!response.ok){const detail=await response.text().catch(()=>response.statusText);throw new Error('Сервер препятствий: '+response.status+' '+detail.slice(0,180));}
   return response.status===204?null:response.json();
 }
