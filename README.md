@@ -2,18 +2,20 @@
 
 Accessible city navigation for web, Android and iOS.
 
-## Current structure
+## Current repository state
 
-- `index.html` — existing web application and GitHub Pages entry point.
+- `index.html` — existing ALLPATH web application and GitHub Pages entry point.
 - `manifest.webmanifest` and `service-worker.js` — installable web app shell.
 - `scripts/build.mjs` — copies the web app into Capacitor's `www/` directory.
 - `capacitor.config.json` — shared Capacitor app identity and web build configuration.
+- `.github/workflows/web-build.yml` — validates the web asset build.
+- `.github/workflows/mobile-build.yml` — creates temporary native projects and checks Android/iOS builds in CI.
 
 ## Requirements
 
 - Node.js 22 or newer.
-- Android builds: Android Studio and Android SDK.
-- iOS builds: macOS and Xcode 26 or newer (Capacitor 8 requirement).
+- Android builds: Android Studio, Android SDK and Java 21.
+- iOS builds: macOS with Xcode 26 or newer (required by Capacitor 8).
 
 ## Install dependencies
 
@@ -21,33 +23,72 @@ Accessible city navigation for web, Android and iOS.
 npm install
 ```
 
-## Create the native projects (one-time setup)
+## Create the native project
+
+### Android (Windows, macOS or Linux)
+
+Run once:
 
 ```bash
-npm run cap:add
+npm run cap:add:android
 ```
 
-This builds the web assets, then runs `cap add android` and `cap add ios`.
+Then open Android Studio:
+
+```bash
+npm run cap:android
+```
+
+### iOS (macOS only)
+
+On a Mac, run once:
+
+```bash
+npm run cap:add:ios
+```
+
+Then open the Xcode project:
+
+```bash
+npm run cap:ios
+```
+
+The `npm run cap:add` shortcut creates the Android project only, so it works on a Windows development computer. iOS project creation and builds must be performed on macOS with Xcode.
 
 ## Update native projects after web changes
+
+If only Android has been added:
+
+```bash
+npm run cap:sync:android
+```
+
+If only iOS has been added (on macOS):
+
+```bash
+npm run cap:sync:ios
+```
+
+If both platforms exist:
 
 ```bash
 npm run cap:sync
 ```
 
-Open native projects:
+## Automated native build checks
 
-```bash
-npm run cap:android
-npm run cap:ios
-```
-
-The iOS project can only be built and run with Xcode on macOS. Android can be built with Android Studio on Windows, macOS or Linux.
+The GitHub Actions workflow builds an Android debug APK and an iOS Simulator app on separate runners. The generated projects and build outputs are temporary CI artifacts; they are not committed to the repository. Download the artifacts from the successful `ALLPATH native build` workflow run.
 
 ## Important product limitations
 
-This repository is at the first Capacitor preparation stage, not a store-ready app. Before release, ALLPATH still needs native permission flows and background-location decisions, reliable routing and accessibility data validation, backend accounts/sync, privacy policy and terms, offline map licensing/storage strategy, device testing, accessibility testing and store compliance review.
+This repository is at the Capacitor preparation and prototype-validation stage, not a store-ready app. The current web map, routing and address search rely on online third-party services. The service worker caches only the app shell; it does not make map tiles, geocoding or routing available offline.
 
-The current web map, routing and address search rely on online third-party services. The service worker caches only the app shell; it does not make map tiles, geocoding or routing available offline.
+Before public release, ALLPATH still needs:
+- native permission flows and background-location decisions;
+- device testing for GPS, voice guidance, haptics and keyboard behavior;
+- reliable routing and field validation of accessibility/obstacle data;
+- a backend for accounts, saved places and synchronized preferences, if those features are retained;
+- privacy policy, terms, offline map licensing/storage strategy and store compliance review;
+- signed Android App Bundle and iOS archive, with developer signing credentials.
 
 Never commit API secrets, signing keys, keystores, provisioning profiles or personal user data.
