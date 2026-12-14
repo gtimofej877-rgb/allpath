@@ -1462,7 +1462,7 @@ async function saveCurrentRoute(originPosition,destination,mobility){
     }));
   }catch(error){console.warn('Could not save route:',error);}
 }
-function requestRoute(originPosition, destination, mobility, showMessage=true) {
+async function requestRoute(originPosition, destination, mobility, showMessage=true) {
   const pedestrianOptions=mobility==='wheelchair'
     ? {type:'wheelchair',step_penalty:43200,max_distance:10000}
     : {step_penalty:600};
@@ -1976,7 +1976,7 @@ function renderObstacleReportsList(){
     details.append(title,note,status);
     const remove=document.createElement('button');remove.type='button';remove.className='obstacle-remove';remove.textContent='Удалить';remove.setAttribute('aria-label','Удалить отметку: '+(report.kind||'препятствие'));
     remove.addEventListener('click',()=>{
-      const remaining=readObstacles().filter(item=>item.id!==report.id);
+      const remaining=readObstacles().filter(item=>report.id ? item.id!==report.id : !(item.createdAt===report.createdAt && item.kind===report.kind && JSON.stringify(item.coordinates)===JSON.stringify(report.coordinates)));
       localStorage.setItem('allpath-obstacles',JSON.stringify(remaining));
       renderObstacles();renderObstacleReportsList();evaluateRouteAccessibility();
       message('Отметка удалена с этого устройства.');
