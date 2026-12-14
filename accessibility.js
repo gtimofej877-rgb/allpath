@@ -12,15 +12,19 @@
   const style = document.createElement('style');
   style.textContent = [
     '.allpath-access-launcher{position:fixed;z-index:1400;right:14px;bottom:calc(82px + env(safe-area-inset-bottom));min-height:48px;padding:11px 15px;border-radius:16px;background:#caff35;color:#142000;border:2px solid #fff;font-weight:900;box-shadow:0 5px 22px #0008}',
-    '.allpath-voice-widget{position:fixed;z-index:1390;left:12px;bottom:calc(82px + env(safe-area-inset-bottom));width:min(230px,calc(100vw - 150px));padding:11px;background:#151a17;color:#fff;border:1px solid #65734c;border-radius:16px;box-shadow:0 5px 22px #0008}',
-    '.allpath-voice-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;font-weight:900}',
-    '.allpath-voice-state{font-size:11px;color:#caff35;margin-top:3px}',
-    '.allpath-voice-toggle{appearance:none;width:42px;height:24px;min-width:42px;border-radius:20px;background:#657064;position:relative;cursor:pointer;outline-offset:3px}',
+    '.allpath-voice-widget{position:relative;z-index:1;width:100%;min-width:0;padding:2px 1px;background:transparent;color:inherit;border:0;border-radius:10px;box-shadow:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}',
+    '.allpath-voice-head{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:9px;font-weight:900;text-align:center}',
+    '.allpath-voice-state{font-size:8px;color:#caff35;margin:0;white-space:nowrap}',
+    '.allpath-voice-toggle{appearance:none;width:36px;height:20px;min-width:36px;border-radius:20px;background:#657064;position:relative;cursor:pointer;outline-offset:3px;margin:0}',
     '.allpath-voice-toggle:checked{background:#9acb26}',
-    '.allpath-voice-toggle:before{content:"";position:absolute;width:18px;height:18px;left:3px;top:3px;background:#fff;border-radius:50%;transition:transform .15s}',
-    '.allpath-voice-toggle:checked:before{transform:translateX(18px)}',
-    '.allpath-voice-start{width:100%;min-height:38px;margin-top:8px;border:0;border-radius:10px;background:#caff35;color:#142000;font-weight:900}',
-    '.allpath-voice-start:disabled{opacity:.6}',
+    '.allpath-voice-toggle:before{content:"";position:absolute;width:14px;height:14px;left:3px;top:3px;background:#fff;border-radius:50%;transition:transform .15s}',
+    '.allpath-voice-toggle:checked:before{transform:translateX(16px)}',
+    '.allpath-voice-start{width:100%;min-height:25px;margin:0;border:0;border-radius:8px;background:#caff35;color:#142000;font-weight:900;font-size:9px;padding:3px 1px}',
+    '.allpath-voice-start:disabled{opacity:.45}',
+    '.bottom-nav .allpath-voice-widget{grid-column:auto;align-self:stretch}',
+    '.bottom-nav .allpath-voice-head>span{font-size:9px;letter-spacing:0}',
+    '.bottom-nav .allpath-voice-start{white-space:nowrap}',
+    '@media(max-width:360px){.bottom-nav{grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;padding-left:4px;padding-right:4px}.bottom-nav a{font-size:9px;padding-left:1px;padding-right:1px}}',
     '.allpath-access-dialog{position:fixed;z-index:1500;inset:0;background:#050805ed;color:#f7faf4;display:none;align-items:flex-end;justify-content:center;padding:12px}',
     '.allpath-access-dialog.open{display:flex}',
     '.allpath-access-card{width:min(100%,480px);max-height:88dvh;overflow:auto;background:#151a17;border:1px solid #64734b;border-radius:22px;padding:18px;box-shadow:0 18px 60px #000b}',
@@ -64,7 +68,9 @@
 
   const live=document.createElement('div');
   live.className='allpath-access-live'; live.setAttribute('role','status'); live.setAttribute('aria-live','assertive'); live.setAttribute('aria-atomic','true');
-  document.body.append(launcher,voiceWidget,dialog,live);
+  document.body.append(launcher,dialog,live);
+  const appNavigation=document.querySelector('.bottom-nav');
+  if(appNavigation) appNavigation.appendChild(voiceWidget); else document.body.appendChild(voiceWidget);
 
   const options=[
     ['blind','Незрячий пользователь','Голосовые инструкции и совместимость со скринридером.'],
