@@ -742,6 +742,48 @@ body.light-theme .map-route-cta small { color:#58685d; }
   .app-screen[data-screen="map"] #map { height:clamp(560px, calc(100dvh - 245px), 850px); }
 }
 
+
+/* Compact origin/destination panel anchored to the map; route preferences stay on Route screen. */
+.map-route-cta {
+  position:absolute; z-index:20; left:12px; right:12px; bottom:12px;
+  display:flex; flex-direction:column; gap:8px; max-width:none;
+  padding:11px; border-radius:17px; color:#f4f8ed;
+  background:rgba(12,18,14,.96); border:1px solid #657641;
+  box-shadow:0 8px 26px #000b; backdrop-filter:blur(14px);
+}
+.map-route-fields { display:grid; grid-template-columns:1fr; gap:7px; }
+.map-route-field { position:relative; display:block; min-width:0; }
+.map-route-field > span { display:block; margin:0 0 4px 3px; color:#caff35; font-size:9px; font-weight:900; letter-spacing:.8px; }
+.map-route-field input {
+  display:block; width:100%; min-width:0; height:40px; min-height:40px;
+  box-sizing:border-box; padding:0 11px; border-radius:11px;
+  color:#f4f8ed; background:#202a22; border:1px solid #465346;
+  font:600 12px inherit; outline:none;
+}
+.map-route-field input:focus { border-color:#caff35; box-shadow:0 0 0 2px #caff3528; }
+.map-route-field input::placeholder { color:#9ba79b; opacity:1; }
+.map-route-field .address-suggestions { z-index:140; bottom:calc(100% + 5px); top:auto; }
+.map-route-submit {
+  display:flex; justify-content:space-between; align-items:center;
+  width:100%; min-height:42px; padding:9px 13px; border-radius:11px;
+  color:#142000; background:#caff35; font-size:10px; font-weight:950;
+}
+.map-route-submit b { font-size:18px; }
+.app-screen[data-screen="map"] .map-fab-stack { top:58px; bottom:auto; }
+.app-screen[data-screen="map"] .map-status { max-width:calc(100% - 80px); }
+body.light-theme .map-route-cta { color:#17251b; background:rgba(255,255,255,.97); border-color:#a9bd7a; box-shadow:0 8px 26px #52616b35; }
+body.light-theme .map-route-field > span { color:#557600; }
+body.light-theme .map-route-field input { color:#17251b; background:#f0f4ed; border-color:#c7d2c4; }
+body.light-theme .map-route-field input::placeholder { color:#657366; }
+@media(min-width:390px) {
+  .map-route-fields { grid-template-columns:1fr 1fr; gap:8px; }
+}
+@media(max-width:380px) {
+  .map-route-cta { left:9px; right:9px; bottom:9px; padding:9px; gap:7px; }
+  .map-route-field input { height:38px; min-height:38px; font-size:11px; }
+  .map-route-submit { min-height:40px; }
+}
+
 </style>
 </head>
 
@@ -764,7 +806,13 @@ body.light-theme .map-route-cta small { color:#58685d; }
   <div class="map-tag" id="mapModeLabel">2D-КАРТА · КАЛИНИНГРАД</div>
   <div id="map"></div>
   <div id="mapStatus" class="map-status">Загружаем карту Калининграда…</div>
-  <button class="map-route-cta" type="button" onclick="openAppScreen('route')"><span>⌁</span><span><strong>Построить маршрут</strong><small>Выбрать пункт назначения</small></span><b>→</b></button>
+  <div class="map-route-cta" aria-label="Выбор начала и конца маршрута">
+    <div class="map-route-fields">
+      <label class="map-route-field"><span>ОТКУДА</span><input id="mapOrigin" autocomplete="off" aria-autocomplete="list" aria-expanded="false" aria-controls="mapOriginSuggestions" placeholder="Моё местоположение или адрес"><div class="address-suggestions" id="mapOriginSuggestions" role="listbox"></div></label>
+      <label class="map-route-field"><span>КУДА</span><input id="mapDestination" autocomplete="off" aria-autocomplete="list" aria-expanded="false" aria-controls="mapDestinationSuggestions" placeholder="Введите место назначения"><div class="address-suggestions" id="mapDestinationSuggestions" role="listbox"></div></label>
+    </div>
+    <button class="map-route-submit" type="button" onclick="findRoute()">ПОСТРОИТЬ МАРШРУТ <b>→</b></button>
+  </div>
   <div class="map-fab-stack">
     <button class="map-fab" type="button" aria-label="Моё местоположение" onclick="locateUser()">⌖</button>
     <button class="map-fab" id="mapModeToggle" type="button" aria-label="Переключить режим 2D/3D" title="Включить 3D" onclick="toggleMapMode()">3D</button>
@@ -1713,6 +1761,31 @@ function setupAddressAutocomplete(inputId,panelId) {
 }
 setupAddressAutocomplete('origin','originSuggestions');
 setupAddressAutocomplete('destination','destinationSuggestions');
+setupAddressAutocomplete('mapOrigin','mapOriginSuggestions');
+setupAddressAutocomplete('mapDestination','mapDestinationSuggestions');
+
+/* Keep the simple home-screen address fields and detailed route form in sync. */
+function mirrorAddressFields(sourceId,targetId){
+  const source=document.getElementById(sourceId), target=document.getElementById(targetId);
+  if(!source||!target)return;
+  const sync=()=>{
+    target.value=source.value;
+    ['lat','lon','selectedName'].forEach(key=>{
+      if(source.dataset[key]!==undefined) target.dataset[key]=source.dataset[key];
+      else delete target.dataset[key];
+    });
+    target.dispatchEvent(new Event('change',{bubbles:true}));
+  };
+  source.addEventListener('input',()=>{
+    target.value=source.value;
+    ['lat','lon','selectedName'].forEach(key=>delete target.dataset[key]);
+  });
+  source.addEventListener('change',sync);
+}
+mirrorAddressFields('mapOrigin','origin');
+mirrorAddressFields('origin','mapOrigin');
+mirrorAddressFields('mapDestination','destination');
+mirrorAddressFields('destination','mapDestination');
 
 /* Saved places stay on this device/browser. */
 function readFavorites() {
