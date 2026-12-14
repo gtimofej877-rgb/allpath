@@ -1,0 +1,26 @@
+{
+  "id": "./",
+  "name": "ALLPATH — Accessible Navigation",
+  "short_name": "ALLPATH",
+  "description": "Навигация по городу с учётом доступности среды.",
+  "lang": "ru",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#080a09",
+  "theme_color": "#080a09",
+  "categories": [
+    "navigation",
+    "maps",
+    "travel"
+  ],
+  "icons": [
+    {
+      "src": "./icons/allpath.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
