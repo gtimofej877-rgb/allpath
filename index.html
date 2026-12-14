@@ -841,6 +841,16 @@ body.light-theme .bottom-nav .nav-theme-action { color:#53645a; }
   .bottom-nav .nav-tab span { font-size:20px; }
 }
 
+
+/* Route persistence and locally managed obstacle reports */
+.obstacle-reports-list{margin-top:10px;display:grid;gap:8px}
+.obstacle-list-heading{font-size:11px;color:var(--app-text)}
+.obstacle-report-row{display:flex;align-items:center;justify-content:space-between;gap:9px;padding:10px;border:1px solid var(--app-border);border-radius:12px;background:var(--app-panel)}
+.obstacle-report-details{min-width:0;display:grid;gap:4px}
+.obstacle-report-details strong{font-size:11px;color:var(--app-text)}
+.obstacle-report-details small{font-size:10px;line-height:1.35;color:var(--app-muted);overflow-wrap:anywhere}
+.obstacle-remove{flex:0 0 auto;min-height:34px;padding:7px 9px;background:#3a2925;color:#ffd2c8;border:1px solid #70483e;font-size:10px}
+body.light-theme .obstacle-remove{background:#fff0ed;color:#8b3022;border-color:#e4b7ad}
 </style>
 </head>
 
@@ -945,7 +955,7 @@ body.light-theme .bottom-nav .nav-theme-action { color:#53645a; }
   
   <label class="voice-option"><input id="voiceAuto" type="checkbox"> Автоматически озвучивать первую инструкцию маршрута</label>
   <button class="secondary" onclick="speakStatus()">◖ ГОЛОСОВОЙ ПОМОЩНИК</button>
-  <div class="feature-row obstacle-tools"><strong>Препятствия на карте</strong><select id="obstacleType" aria-label="Тип препятствия"><option value="Ремонт или перекрытие">Ремонт или перекрытие</option><option value="Нет пандуса">Нет пандуса</option><option value="Лестница или высокий бордюр">Лестница или высокий бордюр</option><option value="Повреждённое покрытие">Повреждённое покрытие</option><option value="Другое препятствие">Другое препятствие</option></select><button class="secondary" type="button" onclick="enableObstaclePick()">＋ ОТМЕТИТЬ НА КАРТЕ</button><p class="info">Нажми кнопку, затем укажи место на карте. Пользовательские отметки не проверены и не являются подтверждением безопасности маршрута.</p></div>
+  <div class="feature-row obstacle-tools"><strong>Препятствия на карте</strong><select id="obstacleType" aria-label="Тип препятствия"><option value="Ремонт или перекрытие">Ремонт или перекрытие</option><option value="Нет пандуса">Нет пандуса</option><option value="Лестница или высокий бордюр">Лестница или высокий бордюр</option><option value="Повреждённое покрытие">Повреждённое покрытие</option><option value="Другое препятствие">Другое препятствие</option></select><input id="obstacleDescription" type="text" maxlength="160" placeholder="Комментарий: например, тротуар перекрыт"><button class="secondary" type="button" onclick="enableObstaclePick()">＋ ОТМЕТИТЬ НА КАРТЕ</button><div id="obstacleReportsList" class="obstacle-reports-list" aria-live="polite"></div><p class="info">Отметки сохраняются на этом устройстве. Они не проверены и пока не передаются другим пользователям.</p></div>
   <div class="info" id="message">Определи своё местоположение, чтобы начать.</div>
 </section>
 </section>
@@ -1442,7 +1452,17 @@ function renderAlternatives(trips) {
   });
 }
 
-async function requestRoute(originPosition, destination, mobility, showMessage=true) {
+async function saveCurrentRoute(originPosition,destination,mobility){
+  try{
+    localStorage.setItem('allpath-saved-route-v1',JSON.stringify({
+      origin:document.getElementById('origin')?.value||'',
+      destinationText:document.getElementById('destination')?.value||'',
+      destinationName:document.getElementById('mapDestination')?.value||'',
+      originPosition,destination,mobility,updatedAt:Date.now()
+    }));
+  }catch(error){console.warn('Could not save route:',error);}
+}
+function requestRoute(originPosition, destination, mobility, showMessage=true) {
   const pedestrianOptions=mobility==='wheelchair'
     ? {type:'wheelchair',step_penalty:43200,max_distance:10000}
     : {step_penalty:600};
@@ -1460,6 +1480,7 @@ async function requestRoute(originPosition, destination, mobility, showMessage=t
   const trips=[data.trip,...(Array.isArray(data.alternates)?data.alternates.map(item=>item.trip||item).filter(Boolean):[])];
   routeAlternatives=trips;
   destinationPosition=destination;
+  saveCurrentRoute(originPosition,destination,mobility);
   const firstShape=trips[0].legs[0].shape;
   routeCoordinates=decodePolyline6(firstShape);
   if(routeCoordinates.length<2) throw new Error('Сервис вернул неполную геометрию маршрута.');
@@ -1590,6 +1611,7 @@ function clearRoute() {
     if(map.getSource(sourceId)) map.removeSource(sourceId);
   }
   routeAlternatives=[]; routeCoordinates=[]; activeManeuvers=[]; activeTrip=null; destinationPosition=null;
+  try{localStorage.removeItem('allpath-saved-route-v1');}catch(_){};
   document.getElementById('routeAlternatives')?.replaceChildren();
   document.getElementById('accessibilityResult').textContent='Доступность маршрута ещё не оценена.';
   document.getElementById('navLive').classList.remove('active');
@@ -1874,10 +1896,14 @@ map.on('click', event => {
     const kind=document.getElementById('obstacleType').value;
     const point=[event.lngLat.lng,event.lngLat.lat];
     const reports=readObstacles();
-    reports.push({kind,coordinates:point,createdAt:Date.now()});
+    const description=document.getElementById('obstacleDescription')?.value.trim()||'';
+    reports.push({id:'obstacle-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),kind,description,coordinates:point,createdAt:Date.now(),status:'unverified'});
     localStorage.setItem('allpath-obstacles',JSON.stringify(reports.slice(-100)));
+    const descriptionInput=document.getElementById('obstacleDescription');if(descriptionInput)descriptionInput.value='';
+    saveAllpathFormState();
     renderObstacles();
     new maplibregl.Popup().setLngLat(point).setText('Отметка: '+kind+'. Сообщение пользователя, не проверено.').addTo(map);
+    renderObstacleReportsList();
     message('Отметка добавлена. Она сохранена только в этом браузере и не проверена.');
     return;
   }
@@ -1934,6 +1960,30 @@ function enableObstaclePick() {
   obstaclePickMode=true;
   message('Режим отметки включён: нажми на карте в месте препятствия.');
 }
+function renderObstacleReportsList(){
+  const host=document.getElementById('obstacleReportsList');
+  if(!host)return;
+  host.replaceChildren();
+  const reports=readObstacles().slice().reverse();
+  if(!reports.length){const empty=document.createElement('p');empty.className='info';empty.textContent='Пока нет отметок препятствий.';host.appendChild(empty);return;}
+  const heading=document.createElement('strong');heading.className='obstacle-list-heading';heading.textContent='Мои отметки ('+reports.length+')';host.appendChild(heading);
+  reports.forEach(report=>{
+    const row=document.createElement('div');row.className='obstacle-report-row';
+    const details=document.createElement('div');details.className='obstacle-report-details';
+    const title=document.createElement('strong');title.textContent=report.kind||'Препятствие';
+    const note=document.createElement('small');note.textContent=report.description||'Без комментария';
+    const status=document.createElement('small');status.textContent='Не проверено · '+new Date(report.createdAt||Date.now()).toLocaleDateString('ru-RU');
+    details.append(title,note,status);
+    const remove=document.createElement('button');remove.type='button';remove.className='obstacle-remove';remove.textContent='Удалить';remove.setAttribute('aria-label','Удалить отметку: '+(report.kind||'препятствие'));
+    remove.addEventListener('click',()=>{
+      const remaining=readObstacles().filter(item=>item.id!==report.id);
+      localStorage.setItem('allpath-obstacles',JSON.stringify(remaining));
+      renderObstacles();renderObstacleReportsList();evaluateRouteAccessibility();
+      message('Отметка удалена с этого устройства.');
+    });
+    row.append(details,remove);host.appendChild(row);
+  });
+}
 function readObstacles() {
   try { return JSON.parse(localStorage.getItem('allpath-obstacles')||'[]').filter(item=>item && Array.isArray(item.coordinates)); }
   catch (_) { return []; }
@@ -1944,12 +1994,30 @@ function renderObstacles() {
   readObstacles().forEach(item=>{
     const marker=new maplibregl.Marker({color:'#e5a13a'})
       .setLngLat(item.coordinates)
-      .setPopup(new maplibregl.Popup().setText(item.kind+' · отметка пользователя, не проверена'))
+      .setPopup(new maplibregl.Popup().setText((item.kind||'Препятствие')+(item.description?' · '+item.description:'')+' · отметка пользователя, не проверена'))
       .addTo(map);
     obstacleMarkers.push(marker);
   });
+  renderObstacleReportsList();
 }
-map.on('load',renderObstacles);
+async function restoreSavedRoute(){
+  let saved;
+  try{saved=JSON.parse(localStorage.getItem('allpath-saved-route-v1')||'null');}catch(_){return;}
+  if(!saved||!Array.isArray(saved.originPosition)||!Array.isArray(saved.destination)||saved.originPosition.length!==2||saved.destination.length!==2)return;
+  const origin=saved.originPosition.map(Number),destination=saved.destination.map(Number);
+  if(!origin.every(Number.isFinite)||!destination.every(Number.isFinite))return;
+  try{
+    const originInput=document.getElementById('origin'),destinationInput=document.getElementById('destination');
+    if(originInput&&!originInput.value)originInput.value=saved.origin||'';
+    if(destinationInput&&!destinationInput.value)destinationInput.value=saved.destinationText||saved.destinationName||saved.destination||'';
+    if(saved.origin)document.getElementById('mapOrigin').value=saved.origin;
+    if(saved.destinationName)document.getElementById('mapDestination').value=saved.destinationName;
+    const mobility=document.getElementById('mobility');if(mobility&&saved.mobility)mobility.value=saved.mobility;
+    await requestRoute(origin,destination,mobility?.value||saved.mobility||'walking',false);
+    message('Последний построенный маршрут восстановлен. Проверь актуальность условий на пути.');
+  }catch(error){console.warn('Saved route could not be restored:',error);message('Последний маршрут сохранён, но сейчас не удалось его восстановить. Проверь подключение к интернету.');}
+}
+map.on('load',()=>{renderObstacles();renderObstacleReportsList();restoreSavedRoute();});
 
 </script>
 <script>
