@@ -21,11 +21,16 @@
     '.allpath-voice-toggle:checked:before{transform:translateX(16px)}',
     '.allpath-voice-start{width:100%;min-height:25px;margin:0;border:0;border-radius:8px;background:#caff35;color:#142000;font-weight:900;font-size:9px;padding:3px 1px}',
     '.allpath-voice-start:disabled{opacity:.45}',
-    '.bottom-nav{grid-template-columns:repeat(5,minmax(0,1fr));align-items:center}',
-    '.bottom-nav .allpath-voice-widget{grid-column:auto;align-self:stretch}',
-    '.bottom-nav .allpath-voice-head>span{font-size:9px;letter-spacing:0}',
-    '.bottom-nav .allpath-voice-start{white-space:nowrap}',
-    '@media(max-width:360px){.bottom-nav{grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;padding-left:4px;padding-right:4px}.bottom-nav a{font-size:9px;padding-left:1px;padding-right:1px}}',
+    '.voice-assistant-host{margin-top:12px;padding:12px;border:1px solid #3b473b;border-radius:16px;background:#1a211b}',
+    '.voice-assistant-host .allpath-voice-widget{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"head toggle" "state state" "start start";gap:10px;align-items:center;padding:0}',
+    '.voice-assistant-host .allpath-voice-head{grid-area:head;flex-direction:row;justify-content:flex-start;gap:8px;font-size:12px;text-align:left}',
+    '.voice-assistant-host .allpath-voice-head>span{font-size:12px;letter-spacing:0}',
+    '.voice-assistant-host .allpath-voice-toggle{grid-area:toggle;width:44px;height:24px;min-width:44px}',
+    '.voice-assistant-host .allpath-voice-toggle:before{width:18px;height:18px;top:3px;left:3px}',
+    '.voice-assistant-host .allpath-voice-toggle:checked:before{transform:translateX(20px)}',
+    '.voice-assistant-host .allpath-voice-state{grid-area:state;font-size:11px;text-align:left;white-space:normal}',
+    '.voice-assistant-host .allpath-voice-start{grid-area:start;min-height:42px;font-size:12px;padding:8px 12px;border-radius:11px}',
+    'body.light-theme .voice-assistant-host{background:#f0f5ed;border-color:#aab9a4}',
     '.allpath-access-dialog{position:fixed;z-index:1500;inset:0;background:#050805ed;color:#f7faf4;display:none;align-items:flex-end;justify-content:center;padding:12px}',
     '.allpath-access-dialog.open{display:flex}',
     '.allpath-access-card{width:min(100%,480px);max-height:88dvh;overflow:auto;background:#151a17;border:1px solid #64734b;border-radius:22px;padding:18px;box-shadow:0 18px 60px #000b}',
@@ -70,8 +75,8 @@
   const live=document.createElement('div');
   live.className='allpath-access-live'; live.setAttribute('role','status'); live.setAttribute('aria-live','assertive'); live.setAttribute('aria-atomic','true');
   document.body.append(launcher,dialog,live);
-  const appNavigation=document.querySelector('.bottom-nav');
-  if(appNavigation) appNavigation.appendChild(voiceWidget); else document.body.appendChild(voiceWidget);
+  const voiceHost=document.getElementById('voiceAssistantHost');
+  if(voiceHost) voiceHost.appendChild(voiceWidget); else document.body.appendChild(voiceWidget);
 
   const options=[
     ['blind','Незрячий пользователь','Голосовые инструкции и совместимость со скринридером.'],
