@@ -785,6 +785,50 @@ body.light-theme .map-route-field input::placeholder { color:#657366; }
 }
 
 
+/* Keep the actual route visible: guidance starts as a compact, expandable overlay. */
+#routeGuidance.active {
+  top:58px; left:12px; right:12px;
+  max-height:118px; overflow:hidden;
+  padding:28px 7px 7px;
+  border-radius:16px;
+  transition:max-height .22s ease;
+}
+#routeGuidance.active.compact { max-height:118px; overflow:hidden; }
+#routeGuidance.active.expanded { max-height:min(48%,390px); overflow:auto; }
+.route-guidance-toggle {
+  position:absolute; z-index:2; top:5px; right:8px;
+  min-height:25px; padding:4px 8px; border-radius:8px;
+  color:#dfff8a; background:#28331c; border:1px solid #536a2d;
+  font-size:9px; font-weight:900; letter-spacing:.25px;
+}
+#routeGuidance .next-turn { margin:0; padding:10px 12px; border-radius:12px; }
+#routeGuidance .next-turn .eyebrow { font-size:9px; }
+#routeGuidance .next-turn .instruction { margin-top:4px; font-size:16px; line-height:1.15; }
+#routeGuidance .next-turn .distance { margin-top:4px; font-size:11px; }
+#routeGuidance.compact .route-stats,
+#routeGuidance.compact .route-warning,
+#routeGuidance.compact .route-steps,
+#routeGuidance.compact .alternatives,
+#routeGuidance.compact .accessibility-result,
+#routeGuidance.compact .nav-live,
+#routeGuidance.compact .navigation-actions,
+#routeGuidance.compact .route-actions { display:none !important; }
+#routeGuidance.expanded .route-stats,
+#routeGuidance.expanded .route-warning,
+#routeGuidance.expanded .alternatives,
+#routeGuidance.expanded .accessibility-result,
+#routeGuidance.expanded .navigation-actions,
+#routeGuidance.expanded .route-actions { display:revert; }
+.map-route-cta { padding:8px 10px; gap:6px; }
+.map-route-field input { height:36px; min-height:36px; }
+.map-route-submit { min-height:38px; }
+@media(max-width:380px) {
+  #routeGuidance.active,#routeGuidance.active.compact { max-height:112px; }
+  #routeGuidance.active.expanded { max-height:46%; }
+  #routeGuidance .next-turn .instruction { font-size:14px; }
+}
+body.light-theme .route-guidance-toggle { color:#405b12; background:#edf5dc; border-color:#b9cb91; }
+ 
 /* Map object information popup */
 .allpath-place-popup { min-width:190px; color:#17251b; font-family:inherit; }
 .allpath-place-popup strong { display:block; font-size:14px; line-height:1.3; }
@@ -885,6 +929,7 @@ body.light-theme .obstacle-remove{background:#fff0ed;color:#8b3022;border-color:
     <button class="map-fab" id="mapModeToggle" type="button" aria-label="Переключить режим 2D/3D" title="Включить 3D" onclick="toggleMapMode()">3D</button>
   </div>
   <div class="route-guidance" id="routeGuidance" aria-live="polite">
+    <button class="route-guidance-toggle" id="routeGuidanceToggle" type="button" onclick="toggleRouteDetails()" aria-expanded="false">⌄ ПОДРОБНОСТИ МАРШРУТА</button>
     <div class="next-turn">
       <div class="eyebrow">СЛЕДУЮЩИЙ МАНЁВР</div>
       <div class="instruction" id="nextInstruction">Маршрут построен</div>
@@ -1370,6 +1415,15 @@ function formatDuration(seconds) {
   return Math.floor(minutes / 60) + ' ч ' + (minutes % 60) + ' мин';
 }
 
+function toggleRouteDetails(){
+  const panel=document.getElementById('routeGuidance');
+  const button=document.getElementById('routeGuidanceToggle');
+  if(!panel||!button)return;
+  const expanded=panel.classList.toggle('expanded');
+  panel.classList.toggle('compact',!expanded);
+  button.textContent=expanded?'⌃ СВЕРНУТЬ ПОДРОБНОСТИ':'⌄ ПОДРОБНОСТИ МАРШРУТА';
+  button.setAttribute('aria-expanded',String(expanded));
+}
 function showRouteDetails(trip) {
   const leg=trip.legs && trip.legs[0];
   if (!leg) throw new Error('Сервис не вернул пошаговые инструкции.');
@@ -1387,7 +1441,11 @@ function showRouteDetails(trip) {
     const distance=document.createElement('small'); distance.textContent=item.length?formatDistance(item.length):'';
     row.appendChild(title); row.appendChild(distance); steps.appendChild(row);
   });
-  document.getElementById('routeGuidance').classList.add('active');
+  const guidance=document.getElementById('routeGuidance');
+  guidance.classList.add('active','compact');
+  guidance.classList.remove('expanded');
+  const toggle=document.getElementById('routeGuidanceToggle');
+  if(toggle){toggle.textContent='⌄ ПОДРОБНОСТИ МАРШРУТА';toggle.setAttribute('aria-expanded','false');}
   if (document.getElementById('voiceAuto')?.checked) speakNextTurn();
   evaluateRouteAccessibility();
 }
