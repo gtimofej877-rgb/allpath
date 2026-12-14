@@ -541,6 +541,23 @@ body.light-theme .maplibregl-popup-content {
 }
 body.light-theme .maplibregl-popup-close-button { color:#344b3a; }
 
+
+/* Navigation upgrade */
+.navigation-actions { display:flex; gap:8px; margin-top:10px; }
+.navigation-actions button { flex:1; }
+.alternatives { display:grid; gap:7px; margin-top:10px; }
+.alternative-card { width:100%; text-align:left; border:1px solid var(--app-border); background:var(--app-panel-2); color:var(--app-text); border-radius:12px; padding:10px 12px; }
+.alternative-card.active { border-color:var(--lime); box-shadow:inset 0 0 0 1px var(--lime); }
+.alternative-card strong { display:block; font-size:12px; }
+.alternative-card small { display:block; color:var(--muted); margin-top:4px; }
+.nav-live { display:none; margin-top:9px; padding:11px; border-radius:12px; background:var(--app-panel-2); border:1px solid var(--lime); }
+.nav-live.active { display:block; }
+.nav-live strong { display:block; font-size:13px; }
+.nav-live small { display:block; color:var(--muted); margin-top:4px; }
+.accessibility-result { margin-top:9px; padding:10px; border-radius:11px; background:var(--app-panel-2); color:var(--app-text); font-size:11px; line-height:1.5; }
+.map-fab.active { background:var(--lime); color:#111; border-color:var(--lime); }
+@media (max-width:420px) { .navigation-actions { flex-direction:column; } }
+
 </style>
 </head>
 
@@ -578,6 +595,13 @@ body.light-theme .maplibregl-popup-close-button { color:#344b3a; }
     </div>
     <div class="route-warning">Важно: маршрут построен по картографическим данным. Фактическое наличие пандусов, ширина проходов и состояние покрытия требуют отдельной проверки.</div>
     <div class="route-steps" id="routeSteps"></div>
+    <div class="alternatives" id="routeAlternatives" aria-label="Альтернативные маршруты"></div>
+    <div class="accessibility-result" id="accessibilityResult">Доступность маршрута ещё не оценена.</div>
+    <div class="nav-live" id="navLive" aria-live="polite"><strong id="navLiveTitle">Навигация остановлена</strong><small id="navLiveDetail">Нажми «Начать движение», чтобы включить GPS-сопровождение.</small></div>
+    <div class="navigation-actions">
+      <button class="primary" id="startNavigationButton" type="button" onclick="startNavigation()">▶ НАЧАТЬ ДВИЖЕНИЕ</button>
+      <button class="secondary" id="stopNavigationButton" type="button" onclick="stopNavigation()" disabled>■ ОСТАНОВИТЬ</button>
+    </div>
     <div class="route-actions">
       <button class="secondary" onclick="speakNextTurn()">◖ ОЗВУЧИТЬ</button>
       <button class="secondary" onclick="clearRoute()">✕ СБРОСИТЬ</button>
@@ -606,10 +630,16 @@ body.light-theme .maplibregl-popup-close-button { color:#344b3a; }
 
   <label>Условия доступности</label>
   <select id="access">
-    <option>Без лестниц</option>
-    <option>Пандусы и лифты</option>
-    <option>Минимум препятствий</option>
+    <option value="no_stairs">Без лестниц</option>
+    <option value="ramps">Пандусы и лифты</option>
+    <option value="few_obstacles">Минимум препятствий</option>
+    <option value="wide">Широкие тротуары</option>
   </select>
+  <div class="feature-row">
+    <label class="voice-option"><input id="avoidStairs" type="checkbox" checked> Избегать лестниц</label>
+    <label class="voice-option"><input id="avoidUnpaved" type="checkbox"> Избегать грунтовых покрытий</label>
+    <label class="voice-option"><input id="announceObstacles" type="checkbox" checked> Предупреждать об отмеченных препятствиях</label>
+  </div>
 
   <button class="primary" onclick="findRoute()">ПОСТРОИТЬ МАРШРУТ ↗</button>
   <button class="secondary clear-route-button" type="button" onclick="clearRoute()">✕ ОЧИСТИТЬ МАРШРУТ</button>
@@ -703,6 +733,16 @@ let locationWatchId = null;
 let lastHeading = 0;
 let lastFollowPosition = null;
 let mapMode = '2d';
+let activeTrip = null;
+let routeAlternatives = [];
+let routeCoordinates = [];
+let activeManeuvers = [];
+let activeManeuverIndex = 0;
+let navigationActive = false;
+let offRouteReadings = 0;
+let lastNavigationAnnouncement = -1;
+let lastGpsPosition = null;
+let destinationPosition = null;
 let obstaclePickMode = false;
 let pendingObstacleMarker = null;
 let currentTheme = localStorage.getItem('allpath-theme') === 'light' ? 'light' : 'dark';
@@ -891,35 +931,72 @@ function toggleTheme() {
 function toggleFirstPerson() {
   firstPersonEnabled = !firstPersonEnabled;
   const button = document.getElementById('firstPersonToggle');
-  if (button) button.classList.toggle('active', firstPersonEnabled);
+  if (button) {
+    button.classList.toggle('active', firstPersonEnabled);
+    button.textContent = firstPersonEnabled ? '1P ✓' : '➤';
+  }
   if (!firstPersonEnabled) {
-    if (locationWatchId !== null) navigator.geolocation.clearWatch(locationWatchId);
-    locationWatchId = null;
+    if (!navigationActive && locationWatchId !== null) navigator.geolocation.clearWatch(locationWatchId);
+    if (!navigationActive) locationWatchId = null;
     lastFollowPosition = null;
     map.easeTo({ pitch:mapMode === '3d' ? 48 : 0, zoom:16.5, bearing:mapMode === '3d' ? -12 : 0, duration:500 });
     message('Обычный режим карты включён.');
     return;
   }
-  if (!navigator.geolocation) { firstPersonEnabled = false; if(button) button.classList.remove('active'); message('Геолокация не поддерживается браузером.'); return; }
-  if (mapMode !== '3d') { mapMode = '3d'; if (map.isStyleLoaded()) addMapEnhancements(); const modeButton=document.getElementById('mapModeToggle'); const modeLabel=document.getElementById('mapModeLabel'); if(modeButton) modeButton.textContent='2D'; if(modeLabel) modeLabel.textContent='3D-КАРТА · КАЛИНИНГРАД'; }
-  message('Режим от первого лица включён. Ожидаем данные GPS…');
+  if (!navigator.geolocation) {
+    firstPersonEnabled = false;
+    if(button) { button.classList.remove('active'); button.textContent='➤'; }
+    message('Геолокация не поддерживается браузером.');
+    return;
+  }
+  if (mapMode !== '3d') {
+    mapMode = '3d';
+    if (map.isStyleLoaded()) addMapEnhancements();
+    const modeButton=document.getElementById('mapModeToggle');
+    const modeLabel=document.getElementById('mapModeLabel');
+    if(modeButton) modeButton.textContent='2D';
+    if(modeLabel) modeLabel.textContent='3D-КАРТА · КАЛИНИНГРАД';
+  }
+  message('Режим от первого лица включён. Ожидаем GPS и направление движения…');
+  if (!navigationActive) startGpsWatch();
+}
+function calculateBearing(from, to) {
+  const rad = value => value * Math.PI / 180;
+  const deg = value => (value * 180 / Math.PI + 360) % 360;
+  const lon1=rad(from[0]), lon2=rad(to[0]), lat1=rad(from[1]), lat2=rad(to[1]);
+  const y=Math.sin(lon2-lon1)*Math.cos(lat2);
+  const x=Math.cos(lat1)*Math.sin(lat2)-Math.sin(lat1)*Math.cos(lat2)*Math.cos(lon2-lon1);
+  return deg(Math.atan2(y,x));
+}
+function startGpsWatch() {
+  if (!navigator.geolocation) { message('Геолокация не поддерживается.'); return; }
+  if (locationWatchId !== null) navigator.geolocation.clearWatch(locationWatchId);
   locationWatchId = navigator.geolocation.watchPosition(position => {
-    userPosition = [position.coords.longitude,position.coords.latitude];
-    if (typeof position.coords.heading === 'number' && !Number.isNaN(position.coords.heading)) lastHeading = position.coords.heading;
-    if (userMarker) userMarker.setLngLat(userPosition);
-    else userMarker = new maplibregl.Marker({color:'#caff35'}).setLngLat(userPosition).addTo(map);
-    const movedEnough = !lastFollowPosition ||
-      new maplibregl.LngLat(lastFollowPosition[0], lastFollowPosition[1])
-        .distanceTo(new maplibregl.LngLat(userPosition[0], userPosition[1])) >= 3;
-    if (movedEnough) {
-      lastFollowPosition = userPosition.slice();
-      map.easeTo({ center:userPosition, zoom:18.2, pitch:74, bearing:lastHeading, duration:420, essential:true });
+    const next=[position.coords.longitude,position.coords.latitude];
+    userPosition=next;
+    const previous=lastGpsPosition;
+    if (typeof position.coords.heading === 'number' && Number.isFinite(position.coords.heading) && position.coords.speed !== 0) {
+      lastHeading=position.coords.heading;
+    } else if (previous && new maplibregl.LngLat(previous[0],previous[1]).distanceTo(new maplibregl.LngLat(next[0],next[1])) > 2) {
+      lastHeading=calculateBearing(previous,next);
     }
-    message('Навигационная камера следует за вашим местоположением. Компас зависит от GPS-устройства.');
-  }, () => {
-    message('Не удалось получить GPS. Проверь разрешение на геолокацию.');
-    toggleFirstPerson();
-  }, { enableHighAccuracy:true, maximumAge:1000, timeout:15000 });
+    lastGpsPosition=next.slice();
+    if (userMarker) userMarker.setLngLat(next);
+    else userMarker=new maplibregl.Marker({color:'#caff35'}).setLngLat(next).addTo(map);
+    if (firstPersonEnabled) {
+      const movedEnough=!lastFollowPosition || new maplibregl.LngLat(lastFollowPosition[0],lastFollowPosition[1]).distanceTo(new maplibregl.LngLat(next[0],next[1])) >= 2;
+      if (movedEnough) {
+        lastFollowPosition=next.slice();
+        map.easeTo({center:next,zoom:18.5,pitch:78,bearing:lastHeading,duration:450,essential:true});
+      }
+    }
+    if (navigationActive) updateNavigationProgress(next);
+  }, error => {
+    const reason=error && error.code===1 ? 'Разреши доступ к геопозиции в браузере.' : 'GPS временно недоступен. Проверь сигнал и разрешение геолокации.';
+    message(reason);
+    const detail=document.getElementById('navLiveDetail');
+    if(detail) detail.textContent=reason;
+  }, {enableHighAccuracy:true,maximumAge:1000,timeout:20000});
 }
 function toggleMapMode() {
   mapMode = mapMode === '2d' ? '3d' : '2d';
@@ -1021,143 +1098,207 @@ function formatDuration(seconds) {
 }
 
 function showRouteDetails(trip) {
-  const leg = trip.legs && trip.legs[0];
+  const leg=trip.legs && trip.legs[0];
   if (!leg) throw new Error('Сервис не вернул пошаговые инструкции.');
-  const maneuvers = leg.maneuvers || [];
-  const next = maneuvers.find(item => item.instruction) || maneuvers[0];
-  activeManeuverText = next ? (next.instruction || 'Продолжайте движение') : 'Следуйте по выделенному маршруту';
-  activeManeuverDistance = next && next.length ? formatDistance(next.length) : 'Продолжайте движение';
-  document.getElementById('nextInstruction').textContent = activeManeuverText;
-  document.getElementById('nextDistance').textContent = activeManeuverDistance;
-  document.getElementById('routeDistance').textContent = formatDistance(trip.summary.length);
-  document.getElementById('routeDuration').textContent = formatDuration(trip.summary.time);
-  const steps = document.getElementById('routeSteps');
-  steps.innerHTML = '<h4>Шаги маршрута</h4>';
-  maneuvers.slice(0, 8).forEach((item, index) => {
-    const row = document.createElement('div');
-    row.className = 'route-step';
-    const title = document.createElement('div');
-    title.textContent = (index + 1) + '. ' + (item.instruction || 'Продолжайте движение');
-    const distance = document.createElement('small');
-    distance.textContent = item.length ? formatDistance(item.length) : '';
-    row.appendChild(title);
-    row.appendChild(distance);
-    steps.appendChild(row);
+  activeTrip=trip;
+  activeManeuvers=leg.maneuvers || [];
+  activeManeuverIndex=0;
+  renderManeuver();
+  document.getElementById('routeDistance').textContent=formatDistance(trip.summary.length);
+  document.getElementById('routeDuration').textContent=formatDuration(trip.summary.time);
+  const steps=document.getElementById('routeSteps');
+  steps.innerHTML='<h4>Шаги маршрута</h4>';
+  activeManeuvers.slice(0,20).forEach((item,index)=>{
+    const row=document.createElement('div'); row.className='route-step';
+    const title=document.createElement('div'); title.textContent=(index+1)+'. '+(item.instruction||'Продолжайте движение');
+    const distance=document.createElement('small'); distance.textContent=item.length?formatDistance(item.length):'';
+    row.appendChild(title); row.appendChild(distance); steps.appendChild(row);
   });
   document.getElementById('routeGuidance').classList.add('active');
   if (document.getElementById('voiceAuto')?.checked) speakNextTurn();
+  evaluateRouteAccessibility();
 }
-
-async function findRoute() {
-  const destination = document.getElementById('destination').value.trim();
-  const mobility = document.getElementById('mobility').value;
-  if (!destination) {
-    message('Сначала введи место назначения.');
-    return;
+function renderManeuver() {
+  const item=activeManeuvers[activeManeuverIndex];
+  activeManeuverText=item ? (item.instruction||'Продолжайте движение') : 'Вы прибыли в пункт назначения';
+  activeManeuverDistance=item && item.length ? formatDistance(item.length) : (item ? 'Следуйте по маршруту' : 'Вы прибыли');
+  document.getElementById('nextInstruction').textContent=activeManeuverText;
+  document.getElementById('nextDistance').textContent=activeManeuverDistance;
+}
+function evaluateRouteAccessibility() {
+  const host=document.getElementById('accessibilityResult');
+  if (!host || !routeCoordinates.length) return;
+  const reports=readObstacles();
+  const near=reports.filter(report=>routeCoordinates.some(point=>new maplibregl.LngLat(point[0],point[1]).distanceTo(new maplibregl.LngLat(report.coordinates[0],report.coordinates[1]))<25));
+  const noStairs=document.getElementById('avoidStairs')?.checked;
+  const profile=document.getElementById('mobility')?.value || 'walking';
+  const caveats=[];
+  if (near.length) caveats.push('На маршруте рядом есть '+near.length+' пользовательских отметок препятствий.');
+  else caveats.push('Пользовательских отметок рядом с маршрутом не найдено.');
+  caveats.push('Автоматическая проверка каждого бордюра, пандуса, уклона и ширины тротуара пока не выполнена.');
+  if (profile==='wheelchair' || noStairs) caveats.push('Параметры маршрутизатора учитывают выбранный профиль лишь частично; проверь маршрут на месте.');
+  host.textContent='ПРЕДВАРИТЕЛЬНАЯ ОЦЕНКА · Достоверность: низкая. '+caveats.join(' ');
+}
+function drawRouteOnMap(coordinates, sourceId='allpath-route', lineId='allpath-route-line', color='#caff35', width=6) {
+  const feature={type:'Feature',properties:{},geometry:{type:'LineString',coordinates}};
+  if(map.getSource(sourceId)) map.getSource(sourceId).setData(feature);
+  else {
+    map.addSource(sourceId,{type:'geojson',data:feature});
+    map.addLayer({id:lineId,type:'line',source:sourceId,layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':color,'line-width':width,'line-opacity':0.92}});
   }
-  const originText = document.getElementById('origin').value.trim();
-  if (!originText && !userPosition) {
-    message('Укажи адрес отправления или нажми «Взять моё местоположение».');
-    return;
-  }
-
-  const button = document.querySelector('#route .primary');
-  button.disabled = true;
-  button.textContent = 'СТРОИМ МАРШРУТ…';
-  message('Ищем адрес и рассчитываем пешеходный маршрут…');
-
-  try {
-    const originPosition = originText
-      ? await geocodeDestination(originText)
-      : userPosition;
-    const destinationPosition = await geocodeDestination(destination);
-    const pedestrianOptions = mobility === 'wheelchair'
-      ? { type: 'wheelchair', step_penalty: 43200, max_distance: 10000 }
-      : { step_penalty: 600 };
-
-    const response = await fetch('https://valhalla1.openstreetmap.de/route', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Client-Id': 'allpath-accessible-navigation'
-      },
-      body: JSON.stringify({
-        locations: [
-          { lat: originPosition[1], lon: originPosition[0] },
-          { lat: destinationPosition[1], lon: destinationPosition[0] }
-        ],
-        costing: 'pedestrian',
-        costing_options: { pedestrian: pedestrianOptions },
-        units: 'kilometers',
-        language: 'ru-RU',
-        directions_type: 'instructions',
-        alternates: 0
-      })
+}
+function renderAlternatives(trips) {
+  const host=document.getElementById('routeAlternatives');
+  host.replaceChildren();
+  trips.forEach((trip,index)=>{
+    const leg=trip.legs && trip.legs[0];
+    if(!leg || !leg.shape) return;
+    const coords=decodePolyline6(leg.shape);
+    const isActive=index===0;
+    const sourceId='allpath-alt-'+index, lineId=sourceId+'-line';
+    drawRouteOnMap(coords,sourceId,lineId,isActive?'#caff35':'#7d8992',isActive?6:4);
+    const button=document.createElement('button');
+    button.type='button'; button.className='alternative-card'+(isActive?' active':'');
+    const title=document.createElement('strong');
+    title.textContent=index===0?'Маршрут 1 · основной':'Альтернатива '+(index+1);
+    const detail=document.createElement('small');
+    detail.textContent=formatDistance(trip.summary.length)+' · '+formatDuration(trip.summary.time);
+    button.append(title,detail);
+    button.addEventListener('click',()=>{
+      activeTrip=trip; routeCoordinates=coords;
+      document.querySelectorAll('.alternative-card').forEach(el=>el.classList.remove('active'));
+      button.classList.add('active');
+      if(map.getLayer('allpath-alt-'+index+'-line')) map.setPaintProperty('allpath-alt-'+index+'-line','line-color','#caff35');
+      trips.forEach((other,j)=>{if(j!==index && map.getLayer('allpath-alt-'+j+'-line')) map.setPaintProperty('allpath-alt-'+j+'-line','line-color','#7d8992');});
+      showRouteDetails(trip);
+      const bounds=coords.reduce((b,p)=>b.extend(p),new maplibregl.LngLatBounds(coords[0],coords[0]));
+      map.fitBounds(bounds,{padding:55,pitch:mapMode==='3d'?48:0,duration:600});
+      message('Выбран маршрут '+(index+1)+'. Проверь предупреждения о доступности.');
     });
-    if (!response.ok) throw new Error(response.status === 429
-      ? 'Слишком много запросов к сервису маршрутов. Попробуй немного позже.'
-      : 'Не удалось рассчитать маршрут. Попробуй ещё раз.');
-    const data = await response.json();
-    if (data.error || !data.trip || !data.trip.legs || !data.trip.legs[0]) {
-      throw new Error(data.error || 'Маршрут не найден для выбранных точек.');
-    }
-
-    const coordinates = decodePolyline6(data.trip.legs[0].shape);
-    if (coordinates.length < 2) throw new Error('Сервис вернул неполную геометрию маршрута.');
-
-    const feature = {
-      type: 'Feature',
-      properties: {},
-      geometry: { type: 'LineString', coordinates }
-    };
-    if (map.getSource('allpath-route')) {
-      map.getSource('allpath-route').setData(feature);
-    } else {
-      map.addSource('allpath-route', { type: 'geojson', data: feature });
-      map.addLayer({
-        id: 'allpath-route-outline',
-        type: 'line',
-        source: 'allpath-route',
-        layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': '#101510', 'line-width': 11, 'line-opacity': 0.85 }
-      });
-      map.addLayer({
-        id: 'allpath-route-line',
-        type: 'line',
-        source: 'allpath-route',
-        layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': '#caff35', 'line-width': 6, 'line-opacity': 1 }
-      });
-    }
-
-    if (window.originMarker) window.originMarker.remove();
-    window.originMarker = new maplibregl.Marker({ color: '#caff35' })
-      .setLngLat(originPosition)
-      .setPopup(new maplibregl.Popup().setText('Точка отправления'))
-      .addTo(map);
-
-    if (window.destinationMarker) window.destinationMarker.remove();
-    window.destinationMarker = new maplibregl.Marker({ color: '#ffffff' })
-      .setLngLat(destinationPosition)
-      .setPopup(new maplibregl.Popup().setText('Пункт назначения: ' + destination))
-      .addTo(map);
-
-    const bounds = coordinates.reduce(
-      (bounds, point) => bounds.extend(point),
-      new maplibregl.LngLatBounds(coordinates[0], coordinates[0])
-    );
-    map.fitBounds(bounds, { padding: 55, pitch: mapMode === '3d' ? 48 : 0, bearing: mapMode === '3d' ? -12 : 0, duration: 850 });
-
-    showRouteDetails(data.trip);
-    message('Маршрут построен. Проверь предупреждение о доступности перед поездкой.');
-    document.getElementById('routeGuidance').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  } catch (error) {
-    message(error.message || 'Ошибка при построении маршрута.');
-  } finally {
-    button.disabled = false;
-    button.textContent = 'ПОСТРОИТЬ МАРШРУТ ↗';
-  }
+    host.appendChild(button);
+  });
 }
+
+async function requestRoute(originPosition, destination, mobility, showMessage=true) {
+  const pedestrianOptions=mobility==='wheelchair'
+    ? {type:'wheelchair',step_penalty:43200,max_distance:10000}
+    : {step_penalty:600};
+  const response=await fetch('https://valhalla1.openstreetmap.de/route',{
+    method:'POST',headers:{'Content-Type':'application/json','X-Client-Id':'allpath-accessible-navigation'},
+    body:JSON.stringify({
+      locations:[{lat:originPosition[1],lon:originPosition[0]},{lat:destination[1],lon:destination[0]}],
+      costing:'pedestrian',costing_options:{pedestrian:pedestrianOptions},units:'kilometers',
+      language:'ru-RU',directions_type:'instructions',alternates:2
+    })
+  });
+  if(!response.ok) throw new Error(response.status===429?'Слишком много запросов к сервису маршрутов. Попробуй позже.':'Не удалось рассчитать маршрут. Попробуй ещё раз.');
+  const data=await response.json();
+  if(data.error||!data.trip||!data.trip.legs||!data.trip.legs[0]) throw new Error(data.error||'Маршрут не найден.');
+  const trips=[data.trip,...(Array.isArray(data.alternates)?data.alternates.map(item=>item.trip||item).filter(Boolean):[])];
+  routeAlternatives=trips;
+  destinationPosition=destination;
+  const firstShape=trips[0].legs[0].shape;
+  routeCoordinates=decodePolyline6(firstShape);
+  if(routeCoordinates.length<2) throw new Error('Сервис вернул неполную геометрию маршрута.');
+  if(window.originMarker) window.originMarker.remove();
+  window.originMarker=new maplibregl.Marker({color:'#caff35'}).setLngLat(originPosition).setPopup(new maplibregl.Popup().setText('Точка отправления')).addTo(map);
+  if(window.destinationMarker) window.destinationMarker.remove();
+  window.destinationMarker=new maplibregl.Marker({color:'#ffffff'}).setLngLat(destination).setPopup(new maplibregl.Popup().setText('Пункт назначения')).addTo(map);
+  renderAlternatives(trips);
+  showRouteDetails(trips[0]);
+  const bounds=routeCoordinates.reduce((b,p)=>b.extend(p),new maplibregl.LngLatBounds(routeCoordinates[0],routeCoordinates[0]));
+  map.fitBounds(bounds,{padding:55,pitch:mapMode==='3d'?48:0,bearing:mapMode==='3d'?-12:0,duration:850});
+  if(showMessage) message('Маршрут построен. Выбери вариант и проверь оценку доступности.');
+}
+async function findRoute() {
+  const destinationText=document.getElementById('destination').value.trim();
+  const mobility=document.getElementById('mobility').value;
+  if(!destinationText){message('Сначала введи место назначения.');return;}
+  const originText=document.getElementById('origin').value.trim();
+  if(!originText&&!userPosition){message('Укажи адрес отправления или нажми «Взять моё местоположение».');return;}
+  const button=document.querySelector('#route .primary');
+  button.disabled=true; button.textContent='СТРОИМ МАРШРУТ…';
+  message('Ищем адреса и рассчитываем варианты маршрута…');
+  try{
+    const originPosition=originText?await geocodeDestination(originText):userPosition;
+    const destination=await geocodeDestination(destinationText);
+    await requestRoute(originPosition,destination,mobility);
+    document.getElementById('routeGuidance').scrollIntoView({behavior:'smooth',block:'nearest'});
+  }catch(error){message(error.message||'Ошибка при построении маршрута.');}
+  finally{button.disabled=false;button.textContent='ПОСТРОИТЬ МАРШРУТ ↗';}
+}
+function startNavigation() {
+  if(!routeCoordinates.length || !destinationPosition){message('Сначала построй маршрут.');return;}
+  if(!navigator.geolocation){message('Для навигации необходима геолокация.');return;}
+  navigationActive=true; offRouteReadings=0; lastNavigationAnnouncement=-1;
+  document.getElementById('navLive').classList.add('active');
+  document.getElementById('navLiveTitle').textContent='Навигация активна';
+  document.getElementById('navLiveDetail').textContent='Получаем GPS. Держи устройство с собой и следи за окружающей обстановкой.';
+  document.getElementById('startNavigationButton').disabled=true;
+  document.getElementById('stopNavigationButton').disabled=false;
+  startGpsWatch();
+  if(!firstPersonEnabled) toggleFirstPerson();
+  message('Навигация началась. GPS-сопровождение активно.');
+}
+function stopNavigation() {
+  navigationActive=false;
+  if(locationWatchId!==null) navigator.geolocation.clearWatch(locationWatchId);
+  locationWatchId=null;
+  if(firstPersonEnabled){firstPersonEnabled=false;const b=document.getElementById('firstPersonToggle');if(b){b.classList.remove('active');b.textContent='➤';}}
+  document.getElementById('startNavigationButton').disabled=false;
+  document.getElementById('stopNavigationButton').disabled=true;
+  document.getElementById('navLiveTitle').textContent='Навигация остановлена';
+  document.getElementById('navLiveDetail').textContent='Маршрут сохранён на экране. Можно начать движение снова.';
+  message('Сопровождение остановлено.');
+}
+function nearestRoutePoint(position) {
+  let nearest={distance:Infinity,index:0};
+  routeCoordinates.forEach((point,index)=>{
+    const distance=new maplibregl.LngLat(point[0],point[1]).distanceTo(new maplibregl.LngLat(position[0],position[1]));
+    if(distance<nearest.distance) nearest={distance,index};
+  });
+  return nearest;
+}
+function updateNavigationProgress(position) {
+  if(!navigationActive || !routeCoordinates.length) return;
+  const nearest=nearestRoutePoint(position);
+  const detail=document.getElementById('navLiveDetail');
+  if(nearest.distance>55){
+    offRouteReadings++;
+    if(detail) detail.textContent='Вы отклонились от линии маршрута примерно на '+Math.round(nearest.distance)+' м.';
+    if(offRouteReadings>=3 && !rerouteInProgress) rerouteFromCurrentPosition();
+    return;
+  }
+  offRouteReadings=0;
+  while(activeManeuverIndex<activeManeuvers.length-1){
+    const maneuver=activeManeuvers[activeManeuverIndex];
+    const endIndex=Number.isFinite(maneuver.end_shape_index)?maneuver.end_shape_index:null;
+    if(endIndex!==null && nearest.index>=endIndex) {
+      activeManeuverIndex++; renderManeuver();
+      if(lastNavigationAnnouncement!==activeManeuverIndex){speakNextTurn();lastNavigationAnnouncement=activeManeuverIndex;}
+    } else break;
+  }
+  const remaining=destinationPosition?new maplibregl.LngLat(position[0],position[1]).distanceTo(new maplibregl.LngLat(destinationPosition[0],destinationPosition[1])):0;
+  if(detail) detail.textContent='До пункта назначения по прямой около '+formatDistance(remaining/1000)+'. Следующая инструкция: '+activeManeuverText;
+  if(remaining<18){document.getElementById('navLiveTitle').textContent='Вы прибыли';document.getElementById('navLiveDetail').textContent='Вы находитесь рядом с пунктом назначения. Проверьте точный вход.';speakStatusText('Вы прибыли в пункт назначения.');stopNavigation();}
+}
+let rerouteInProgress=false;
+async function rerouteFromCurrentPosition() {
+  if(!userPosition||!destinationPosition||rerouteInProgress)return;
+  rerouteInProgress=true;
+  message('Вы отклонились от маршрута. Перестраиваем путь…');
+  try{
+    await requestRoute(userPosition,destinationPosition,document.getElementById('mobility').value,false);
+    offRouteReadings=0;
+    const detail=document.getElementById('navLiveDetail');
+    if(detail) detail.textContent='Маршрут обновлён от вашего текущего местоположения.';
+    message('Маршрут перестроен.');
+    if(firstPersonEnabled) map.easeTo({center:userPosition,zoom:18.5,pitch:78,bearing:lastHeading,duration:500});
+  }catch(error){message('Не удалось перестроить маршрут: '+error.message);}
+  finally{rerouteInProgress=false;}
+}
+
+function speakStatusText(text) { if (!('speechSynthesis' in window)) return; speechSynthesis.cancel(); const utterance=new SpeechSynthesisUtterance(text); utterance.lang='ru-RU'; speechSynthesis.speak(utterance); }
 
 function speakNextTurn() {
   if (!activeManeuverText) {
@@ -1175,9 +1316,16 @@ function speakNextTurn() {
 }
 
 function clearRoute() {
-  if (map.getLayer('allpath-route-line')) map.removeLayer('allpath-route-line');
-  if (map.getLayer('allpath-route-outline')) map.removeLayer('allpath-route-outline');
-  if (map.getSource('allpath-route')) map.removeSource('allpath-route');
+  stopNavigation();
+  for(let i=0;i<routeAlternatives.length;i++){
+    const sourceId='allpath-alt-'+i, lineId=sourceId+'-line';
+    if(map.getLayer(lineId)) map.removeLayer(lineId);
+    if(map.getSource(sourceId)) map.removeSource(sourceId);
+  }
+  routeAlternatives=[]; routeCoordinates=[]; activeManeuvers=[]; activeTrip=null; destinationPosition=null;
+  document.getElementById('routeAlternatives')?.replaceChildren();
+  document.getElementById('accessibilityResult').textContent='Доступность маршрута ещё не оценена.';
+  document.getElementById('navLive').classList.remove('active');
   if (window.destinationMarker) {
     window.destinationMarker.remove();
     window.destinationMarker = null;
@@ -1188,6 +1336,11 @@ function clearRoute() {
   }
   document.getElementById('routeGuidance').classList.remove('active');
   document.getElementById('destination').value = '';
+  document.getElementById('nextInstruction').textContent='Маршрут построен';
+  document.getElementById('nextDistance').textContent='Следуйте по маршруту';
+  document.getElementById('routeDistance').textContent='—';
+  document.getElementById('routeDuration').textContent='—';
+  document.getElementById('routeSteps').replaceChildren();
   activeManeuverText = '';
   activeManeuverDistance = '';
   if ('speechSynthesis' in window) speechSynthesis.cancel();
