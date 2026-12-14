@@ -792,6 +792,55 @@ body.light-theme .map-route-field input::placeholder { color:#657366; }
 .allpath-place-popup small { display:block; font-size:10px; line-height:1.4; color:#687568; }
 .allpath-place-popup .map-place-route { width:100%; min-height:38px; margin-top:10px; padding:8px; border-radius:9px; background:#caff35; color:#172000; font-size:10px; font-weight:900; }
 
+
+/* Ergonomic bottom dock: primary sections and theme control stay within thumb reach. */
+.app-shell { padding-bottom:calc(94px + env(safe-area-inset-bottom)); }
+.bottom-nav {
+  min-height:78px;
+  grid-template-columns:repeat(4,minmax(0,1fr)) !important;
+  gap:5px;
+  padding:8px 10px calc(8px + env(safe-area-inset-bottom));
+  background:rgba(15,21,17,.97);
+  border-top:1px solid #3a4639;
+  box-shadow:0 -10px 30px #0008;
+}
+.bottom-nav .nav-tab {
+  min-height:58px;
+  gap:4px;
+  border:1px solid transparent;
+  border-radius:15px;
+  font-size:10px;
+  line-height:1.1;
+  color:var(--app-muted);
+  -webkit-tap-highlight-color:transparent;
+}
+.bottom-nav .nav-tab span { font-size:22px; line-height:1; }
+.bottom-nav .nav-tab.active {
+  color:var(--lime);
+  background:linear-gradient(180deg,#caff3522,#caff350d);
+  border-color:#caff3545;
+  box-shadow:inset 0 1px 0 #ffffff12;
+}
+.bottom-nav .nav-theme-action { color:var(--app-muted); }
+.bottom-nav .nav-theme-action:active { background:#caff3518; }
+body.light-theme .bottom-nav {
+  background:rgba(249,251,247,.98);
+  border-color:#cbd8c8;
+  box-shadow:0 -10px 28px #3043321c;
+}
+body.light-theme .bottom-nav .nav-tab.active {
+  color:#42620d;
+  background:#caff3538;
+  border-color:#b6cf7c;
+}
+body.light-theme .bottom-nav .nav-theme-action { color:#53645a; }
+@media(max-width:380px) {
+  .app-shell { padding-bottom:calc(88px + env(safe-area-inset-bottom)); }
+  .bottom-nav { min-height:72px; padding-left:6px; padding-right:6px; gap:3px; }
+  .bottom-nav .nav-tab { min-height:54px; font-size:9px; }
+  .bottom-nav .nav-tab span { font-size:20px; }
+}
+
 </style>
 </head>
 
@@ -800,7 +849,7 @@ body.light-theme .map-route-field input::placeholder { color:#657366; }
 <div class="app-shell">
 <header>
   <div class="logo">ALL<span>PATH</span></div>
-  <div class="header-actions"><div class="status">● ДОСТУПНАЯ СРЕДА</div><button class="theme-switch" id="themeToggle" type="button" aria-label="Переключить тему" title="Сменить тему" onclick="toggleTheme()">☼</button></div>
+  <div class="header-actions"><div class="status">● ДОСТУПНАЯ СРЕДА</div></div>
 </header>
 
 <main>
@@ -920,10 +969,11 @@ body.light-theme .map-route-field input::placeholder { color:#657366; }
 </main>
 
 <footer>ALLPATH · ДОСТУПНАЯ НАВИГАЦИЯ ДЛЯ ВСЕХ</footer>
-<nav class="bottom-nav" aria-label="Основная навигация">
+<nav class="bottom-nav" aria-label="Основная панель управления">
   <button type="button" class="nav-tab active" data-target="map" aria-current="page"><span>⌖</span>Карта</button>
   <button type="button" class="nav-tab" data-target="route"><span>➤</span>Маршрут</button>
   <button type="button" class="nav-tab" data-target="profile"><span>☷</span>Профиль</button>
+  <button type="button" class="nav-tab nav-theme-action" id="themeToggle" aria-label="Переключить тему оформления" title="Сменить тему" onclick="toggleTheme()"><span>☼</span>Тема</button>
 </nav>
 </div>
 
