@@ -2067,7 +2067,7 @@ function enableObstaclePick() {
 /* Shared obstacle database adapter. The same REST API works in web, Android and iOS builds. */
 function obstacleBackendConfig(){
   const cfg=window.ALLPATH_BACKEND_CONFIG||{};
-  return {url:String(cfg.supabaseUrl||'').replace(/\\/$/,''),key:String(cfg.supabaseAnonKey||'')};
+  return {url:String(cfg.supabaseUrl||'').replace(/\/+$/,''),key:String(cfg.supabaseAnonKey||'')};
 }
 function obstacleBackendReady(){const c=obstacleBackendConfig();return /^https:\/\//.test(c.url)&&c.key.length>20;}
 function obstacleDeviceId(){
