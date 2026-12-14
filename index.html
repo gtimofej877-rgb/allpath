@@ -758,7 +758,7 @@ body.light-theme .map-route-cta small { color:#58685d; }
   display:block; width:100%; min-width:0; height:40px; min-height:40px;
   box-sizing:border-box; padding:0 11px; border-radius:11px;
   color:#f4f8ed; background:#202a22; border:1px solid #465346;
-  font:600 12px inherit; outline:none;
+  font-family:inherit; font-size:12px; font-weight:600; outline:none;
 }
 .map-route-field input:focus { border-color:#caff35; box-shadow:0 0 0 2px #caff3528; }
 .map-route-field input::placeholder { color:#9ba79b; opacity:1; }
@@ -1774,7 +1774,6 @@ function mirrorAddressFields(sourceId,targetId){
       if(source.dataset[key]!==undefined) target.dataset[key]=source.dataset[key];
       else delete target.dataset[key];
     });
-    target.dispatchEvent(new Event('change',{bubbles:true}));
   };
   source.addEventListener('input',()=>{
     target.value=source.value;
