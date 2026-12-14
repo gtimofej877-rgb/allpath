@@ -1,0 +1,12 @@
+{
+  "appId": "com.allpath.navigation",
+  "appName": "ALLPATH",
+  "webDir": "www",
+  "backgroundColor": "#080a09",
+  "android": {
+    "allowMixedContent": false
+  },
+  "ios": {
+    "contentInset": "automatic"
+  }
+}
