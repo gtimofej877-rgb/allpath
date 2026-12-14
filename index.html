@@ -868,15 +868,32 @@ body.light-theme .bottom-nav .nav-tab.active{color:#466500;background:#b9e93645}
 /* Native-style tab navigation keeps the map and route state alive between screens. */
 function openAppScreen(name){
   if(!['map','route','places','profile'].includes(name))return;
-  document.querySelectorAll('.app-screen').forEach(screen=>screen.classList.toggle('active',screen.dataset.screen===name));
-  document.querySelectorAll('.bottom-nav .nav-tab').forEach(tab=>{
-    const active=tab.dataset.target===name;tab.classList.toggle('active',active);
-    if(active)tab.setAttribute('aria-current','page');else tab.removeAttribute('aria-current');
+  document.querySelectorAll('.app-screen[data-screen]').forEach(screen=>{
+    const active=screen.dataset.screen===name;
+    screen.classList.toggle('active',active);
+    screen.setAttribute('aria-hidden',String(!active));
   });
-  localStorage.setItem('allpath-active-screen',name);
-  if(name==='map')requestAnimationFrame(()=>map.resize());
-  window.scrollTo({top:0,behavior:'instant'});
+  document.querySelectorAll('.bottom-nav .nav-tab[data-target]').forEach(tab=>{
+    const active=tab.dataset.target===name;
+    tab.classList.toggle('active',active);
+    if(active){tab.setAttribute('aria-current','page');tab.setAttribute('aria-selected','true');}
+    else{tab.removeAttribute('aria-current');tab.setAttribute('aria-selected','false');}
+  });
+  try{localStorage.setItem('allpath-active-screen',name);}catch(_){}
+  if(name==='map'&&typeof map!=='undefined')requestAnimationFrame(()=>map.resize());
+  window.scrollTo({top:0,behavior:'auto'});
 }
+// Bind each tab after the navigation markup exists; delegation also supports injected controls.
+document.querySelectorAll('.bottom-nav .nav-tab[data-target]').forEach(tab=>{
+  tab.addEventListener('click',event=>{
+    event.preventDefault();
+    openAppScreen(tab.dataset.target);
+  });
+});
+// Restore the last selected screen when the app is reopened.
+let savedAppScreen='map';
+try{savedAppScreen=localStorage.getItem('allpath-active-screen')||'map';}catch(_){}
+openAppScreen(savedAppScreen);
 const map = new maplibregl.Map({
   container: 'map',
   style: 'https://tiles.openfreemap.org/styles/liberty',
