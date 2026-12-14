@@ -595,6 +595,82 @@ body.light-theme .address-suggestions { background:#fff; box-shadow:0 14px 34px 
 body.light-theme .address-suggestion { color:#1c2a22; }
 body.light-theme .address-suggestion small { color:#617066; }
 
+
+
+/* ALLPATH full mobile-app interface refresh */
+:root{--app-gutter:14px}
+html{scroll-padding-top:70px}
+body{background:#070a08}
+.app-shell{max-width:520px;min-height:100svh;padding-bottom:calc(88px + env(safe-area-inset-bottom));background:var(--bg)}
+header{height:58px;min-height:58px;flex-basis:58px;padding-left:16px;padding-right:16px;background:rgba(10,15,11,.96);backdrop-filter:blur(18px);border-bottom:1px solid #29342b}
+.header-actions{display:flex;align-items:center;gap:8px}
+.status{font-size:9px;letter-spacing:.35px}
+main{padding:9px var(--app-gutter) 18px}
+.layout{gap:12px}
+.map-panel{order:0;margin:0;border-radius:22px;padding:7px;background:#111713;border:1px solid #303a31;box-shadow:0 12px 30px #0007}
+#map{height:clamp(300px,42svh,470px);min-height:300px;border-radius:17px}
+.map-tag{top:16px;left:15px;padding:8px 10px;border-radius:12px;font-size:9px}
+.map-fab-stack{right:13px;bottom:15px;gap:8px}
+.map-fab{width:44px;height:44px;min-height:44px;border-radius:15px}
+#route{order:1;margin:0;padding:16px;border-radius:22px;background:linear-gradient(150deg,#19211b,#111713);border:1px solid #303a31;box-shadow:0 10px 28px #0006}
+#route h3{font-size:18px;margin:0 0 12px}
+#route label{font-size:11px;margin:12px 0 6px}
+#route input,#route select{height:48px;min-height:48px;border-radius:14px;padding:0 13px;font-size:15px}
+#route button{min-height:47px;border-radius:14px;font-size:11px}
+#route .primary{margin-top:14px;font-size:12px}
+#route .secondary{margin-top:8px}
+#route .feature-row{padding:10px 0}
+#route .voice-option{font-size:12px;line-height:1.45}
+#route .voice-option input{width:20px;height:20px;min-height:20px;vertical-align:middle;margin-right:8px;accent-color:var(--lime)}
+#route .obstacle-tools{padding:13px;background:#0d130f;border:1px solid #303a31;border-radius:15px;margin-top:12px}
+#route .obstacle-tools select{margin-top:8px}
+#route .info,#message{font-size:11px;line-height:1.5}
+#route > button[onclick="speakStatus()"]{display:none}
+#routeGuidance{top:58px;left:12px;right:12px;max-height:48%;border-radius:17px}
+#routeGuidance .next-turn{padding:13px;border-radius:14px}
+#routeGuidance .next-turn .instruction{font-size:19px}
+#routeGuidance .route-warning{font-size:10px}
+.places{margin:4px 0 0;padding:2px 0 10px}
+.places h2{font-size:19px;margin:0 3px 6px}
+.places>.subtitle{font-size:12px;margin:0 3px 10px}
+.place-grid{gap:10px;padding:2px 2px 12px}
+.place{flex-basis:88%;padding:15px;border-radius:18px}
+.bottom-nav{width:100%;max-width:520px;min-height:76px;grid-template-columns:repeat(5,minmax(0,1fr));align-items:stretch;gap:3px;padding:7px 7px calc(7px + env(safe-area-inset-bottom));background:rgba(12,17,13,.97);border-top:1px solid #303b32;box-shadow:0 -10px 30px #0008}
+.bottom-nav a{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px;min-width:0;padding:5px 1px;font-size:9px;border-radius:13px;color:#aab4aa}
+.bottom-nav a span{font-size:20px;line-height:1;margin:0}
+.bottom-nav a:first-child{color:var(--lime);background:#caff3514}
+.bottom-nav .allpath-voice-widget{min-width:0;width:100%;padding:3px 0;gap:3px}
+.bottom-nav .allpath-voice-head>span{font-size:8px;white-space:normal;line-height:1.05}
+.bottom-nav .allpath-voice-state{font-size:8px}
+.bottom-nav .allpath-voice-toggle{width:34px;height:19px;min-width:34px}
+.bottom-nav .allpath-voice-toggle:before{width:13px;height:13px}
+.bottom-nav .allpath-voice-toggle:checked:before{transform:translateX(15px)}
+.bottom-nav .allpath-voice-start{font-size:8px;min-height:23px;padding:2px 1px;white-space:normal;line-height:1.05}
+.allpath-access-launcher{right:12px;bottom:calc(92px + env(safe-area-inset-bottom));min-height:42px;padding:9px 12px;border-radius:14px;font-size:10px;box-shadow:0 5px 18px #0009}
+footer{display:none}
+@media(min-width:700px){
+ body{padding:0}
+ .app-shell{max-width:520px;min-height:100svh;border:1px solid #202620}
+ header{border-radius:0}
+ .bottom-nav{bottom:0;border-radius:0}
+ #map{height:clamp(300px,42svh,470px)}
+}
+@media(max-width:380px){
+ :root{--app-gutter:9px}
+ header{padding-left:12px;padding-right:12px}
+ .logo{font-size:18px}
+ .status{font-size:8px;padding:5px 6px}
+ #map{height:39svh;min-height:270px}
+ #route{padding:13px}
+ .bottom-nav{padding-left:4px;padding-right:4px}
+ .bottom-nav a{font-size:8px}
+}
+body.light-theme header{background:rgba(255,255,255,.96)}
+body.light-theme .map-panel{background:#e8eef0;border-color:#cbd6da}
+body.light-theme #route{background:linear-gradient(150deg,#fff,#edf3f5);border-color:#d1dce0}
+body.light-theme #route .obstacle-tools{background:#f1f5f2;border-color:#d0dad2}
+body.light-theme .bottom-nav{background:rgba(255,255,255,.97);border-color:#d5dfe3}
+
 </style>
 </head>
 
