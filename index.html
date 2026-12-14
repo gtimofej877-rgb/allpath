@@ -705,8 +705,8 @@ body.light-theme .bottom-nav .nav-tab.active{color:#466500;background:#b9e93645}
 .app-screen[data-screen="map"] .screen-heading p { font-size:11px; }
 .app-screen[data-screen="map"] #home { min-height:0; }
 .app-screen[data-screen="map"] #map {
-  height:clamp(430px, calc(100svh - 225px), 820px);
-  min-height:430px;
+  height:clamp(520px, calc(100dvh - 245px), 820px);
+  min-height:520px;
 }
 .map-route-cta {
   position:absolute; z-index:9; left:14px; bottom:14px;
@@ -735,11 +735,11 @@ body.light-theme .map-route-cta {
 body.light-theme .map-route-cta small { color:#58685d; }
 @media(max-width:380px) {
   .app-screen[data-screen="map"] .screen-heading { padding-bottom:7px; }
-  .app-screen[data-screen="map"] #map { height:clamp(410px, calc(100svh - 210px), 820px); min-height:410px; }
+  .app-screen[data-screen="map"] #map { height:clamp(500px, calc(100dvh - 225px), 820px); min-height:500px; }
   .map-route-cta { left:10px; bottom:10px; min-height:52px; padding:7px 10px; }
 }
 @media(min-width:700px) {
-  .app-screen[data-screen="map"] #map { height:clamp(500px, calc(100svh - 225px), 850px); }
+  .app-screen[data-screen="map"] #map { height:clamp(560px, calc(100dvh - 245px), 850px); }
 }
 
 </style>
