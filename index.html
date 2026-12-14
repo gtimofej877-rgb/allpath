@@ -886,6 +886,11 @@ body.light-theme .bottom-nav .nav-theme-action { color:#53645a; }
 }
 
 
+.obstacle-vote-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}
+.obstacle-vote{min-height:32px;padding:6px 9px;border-radius:9px;background:#28351d;color:#dfff91;border:1px solid #536a2d;font-size:10px}
+.obstacle-vote-dispute{background:#392820;color:#ffd2a3;border-color:#805638}
+body.light-theme .obstacle-vote{background:#eef6df;color:#46620e;border-color:#b7ca8e}
+body.light-theme .obstacle-vote-dispute{background:#fff0e5;color:#8a4c20;border-color:#e4c09c}
 /* Route persistence and locally managed obstacle reports */
 .obstacle-reports-list{margin-top:10px;display:grid;gap:8px}
 .obstacle-list-heading{font-size:11px;color:var(--app-text)}
@@ -896,6 +901,7 @@ body.light-theme .bottom-nav .nav-theme-action { color:#53645a; }
 .obstacle-remove{flex:0 0 auto;min-height:34px;padding:7px 9px;background:#3a2925;color:#ffd2c8;border:1px solid #70483e;font-size:10px}
 body.light-theme .obstacle-remove{background:#fff0ed;color:#8b3022;border-color:#e4b7ad}
 </style>
+<script src="./backend-config.js"></script>
 </head>
 
 <body>
@@ -1000,7 +1006,7 @@ body.light-theme .obstacle-remove{background:#fff0ed;color:#8b3022;border-color:
   
   <label class="voice-option"><input id="voiceAuto" type="checkbox"> Автоматически озвучивать первую инструкцию маршрута</label>
   <button class="secondary" onclick="speakStatus()">◖ ГОЛОСОВОЙ ПОМОЩНИК</button>
-  <div class="feature-row obstacle-tools"><strong>Препятствия на карте</strong><select id="obstacleType" aria-label="Тип препятствия"><option value="Ремонт или перекрытие">Ремонт или перекрытие</option><option value="Нет пандуса">Нет пандуса</option><option value="Лестница или высокий бордюр">Лестница или высокий бордюр</option><option value="Повреждённое покрытие">Повреждённое покрытие</option><option value="Другое препятствие">Другое препятствие</option></select><input id="obstacleDescription" type="text" maxlength="160" placeholder="Комментарий: например, тротуар перекрыт"><button class="secondary" type="button" onclick="enableObstaclePick()">＋ ОТМЕТИТЬ НА КАРТЕ</button><div id="obstacleReportsList" class="obstacle-reports-list" aria-live="polite"></div><p class="info">Отметки сохраняются на этом устройстве. Они не проверены и пока не передаются другим пользователям.</p></div>
+  <div class="feature-row obstacle-tools"><strong>Препятствия на карте</strong><select id="obstacleType" aria-label="Тип препятствия"><option value="Ремонт или перекрытие">Ремонт или перекрытие</option><option value="Нет пандуса">Нет пандуса</option><option value="Лестница или высокий бордюр">Лестница или высокий бордюр</option><option value="Повреждённое покрытие">Повреждённое покрытие</option><option value="Другое препятствие">Другое препятствие</option></select><input id="obstacleDescription" type="text" maxlength="160" placeholder="Комментарий: например, тротуар перекрыт"><button class="secondary" type="button" onclick="enableObstaclePick()">＋ ОТМЕТИТЬ НА КАРТЕ</button><div id="obstacleSyncStatus" class="info" role="status">Общая база не подключена · локальный режим</div><div id="obstacleReportsList" class="obstacle-reports-list" aria-live="polite"></div><p class="info">Отметки пользователей требуют проверки. Не считай их подтверждением безопасности или доступности маршрута.</p></div>
   <div class="info" id="message">Определи своё местоположение, чтобы начать.</div>
 </section>
 </section>
@@ -1993,14 +1999,16 @@ map.on('click', event => {
     const point=[event.lngLat.lng,event.lngLat.lat];
     const reports=readObstacles();
     const description=document.getElementById('obstacleDescription')?.value.trim()||'';
-    reports.push({id:'obstacle-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),kind,description,coordinates:point,createdAt:Date.now(),status:'unverified'});
+    const localReport={id:'obstacle-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),kind,description,coordinates:point,createdAt:Date.now(),status:'unverified',source:'local'};
+    reports.push(localReport);
     localStorage.setItem('allpath-obstacles',JSON.stringify(reports.slice(-100)));
     const descriptionInput=document.getElementById('obstacleDescription');if(descriptionInput)descriptionInput.value='';
     saveAllpathFormState();
     renderObstacles();
     new maplibregl.Popup().setLngLat(point).setText('Отметка: '+kind+'. Сообщение пользователя, не проверено.').addTo(map);
     renderObstacleReportsList();
-    message('Отметка добавлена. Она сохранена только в этом браузере и не проверена.');
+    message('Отметка сохранена. Отправляем её в общую базу, если сервер подключён…');
+    submitSharedObstacle(localReport).catch(error=>{console.warn('Obstacle sync failed:',error);setObstacleSyncStatus('Не удалось отправить отметку · она осталась на этом устройстве');});
     return;
   }
   const features=map.queryRenderedFeatures(event.point);
@@ -2056,28 +2064,94 @@ function enableObstaclePick() {
   obstaclePickMode=true;
   message('Режим отметки включён: нажми на карте в месте препятствия.');
 }
+/* Shared obstacle database adapter. The same REST API works in web, Android and iOS builds. */
+function obstacleBackendConfig(){
+  const cfg=window.ALLPATH_BACKEND_CONFIG||{};
+  return {url:String(cfg.supabaseUrl||'').replace(/\\/$/,''),key:String(cfg.supabaseAnonKey||'')};
+}
+function obstacleBackendReady(){const c=obstacleBackendConfig();return /^https:\/\//.test(c.url)&&c.key.length>20;}
+function obstacleDeviceId(){
+  let id=localStorage.getItem('allpath-obstacle-device-id');
+  if(!id){id=(crypto.randomUUID?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,ch=>{const r=Math.random()*16|0;return(ch==='x'?r:(r&3|8)).toString(16);}));localStorage.setItem('allpath-obstacle-device-id',id);}
+  return id;
+}
+function setObstacleSyncStatus(text){const el=document.getElementById('obstacleSyncStatus');if(el)el.textContent=text;}
+async function obstacleApi(path,options={}){
+  const cfg=obstacleBackendConfig();
+  if(!obstacleBackendReady())throw new Error('Общая база не настроена');
+  const response=await fetch(cfg.url+'/rest/v1/'+path,{...options,headers:{apikey:cfg.key,Authorization:'Bearer '+cfg.key,'Content-Type':'application/json',Prefer:'return=representation',...(options.headers||{})}});
+  if(!response.ok){const detail=await response.text().catch(()=>response.statusText);throw new Error('Сервер препятствий: '+response.status+' '+detail.slice(0,180));}
+  return response.status===204?null:response.json();
+}
+async function loadSharedObstacleReports(){
+  if(!obstacleBackendReady()){setObstacleSyncStatus('Общая база не подключена · пока видны только отметки этого устройства');return;}
+  try{
+    const rows=await obstacleApi('obstacle_reports?select=*&expires_at=gt.'+encodeURIComponent(new Date().toISOString())+'&order=created_at.desc&limit=300');
+    const local=readObstacles().filter(item=>item.source!=='shared');
+    const shared=(rows||[]).map(row=>({id:row.id,kind:row.kind,description:row.description,coordinates:[Number(row.longitude),Number(row.latitude)],createdAt:Date.parse(row.created_at),status:row.status,confirmations:row.confirmations,disputes:row.disputes,reporterId:row.reporter_id,source:'shared'}));
+    localStorage.setItem('allpath-obstacles',JSON.stringify([...local,...shared].slice(-400)));
+    renderObstacles();evaluateRouteAccessibility();
+    setObstacleSyncStatus('Общая база подключена · загружено отметок: '+shared.length);
+  }catch(error){console.warn('Shared obstacle load failed:',error);setObstacleSyncStatus('Ошибка связи с общей базой · локальные отметки доступны');}
+}
+async function submitSharedObstacle(report){
+  if(!obstacleBackendReady()){setObstacleSyncStatus('Общая база не подключена · отметка сохранена локально');return;}
+  const result=await obstacleApi('rpc/submit_obstacle_report',{method:'POST',body:JSON.stringify({p_kind:report.kind,p_description:report.description,p_longitude:report.coordinates[0],p_latitude:report.coordinates[1],p_reporter_id:obstacleDeviceId()})});
+  const row=Array.isArray(result)?result[0]:result;
+  if(!row||!row.id)throw new Error('Сервер не вернул созданную отметку');
+  const all=readObstacles().filter(item=>item.id!==report.id);
+  all.push({id:row.id,kind:row.kind,description:row.description,coordinates:[Number(row.longitude),Number(row.latitude)],createdAt:Date.parse(row.created_at),status:row.status,confirmations:row.confirmations,disputes:row.disputes,reporterId:row.reporter_id,source:'shared'});
+  localStorage.setItem('allpath-obstacles',JSON.stringify(all.slice(-400)));
+  renderObstacles();renderObstacleReportsList();
+  setObstacleSyncStatus('Отметка отправлена в общую базу · ожидает проверки');
+}
+async function voteSharedObstacle(reportId,isConfirmed){
+  if(!obstacleBackendReady())return message('Общая база пока не подключена.');
+  try{
+    const result=await obstacleApi('rpc/vote_obstacle_report',{method:'POST',body:JSON.stringify({p_report_id:reportId,p_voter_id:obstacleDeviceId(),p_is_confirmed:isConfirmed})});
+    const row=Array.isArray(result)?result[0]:result;
+    if(!row)throw new Error('Сервер не вернул результат голосования');
+    const all=readObstacles().map(item=>item.id===reportId?{...item,status:row.status,confirmations:row.confirmations,disputes:row.disputes,createdAt:Date.parse(row.created_at),source:'shared'}:item);
+    localStorage.setItem('allpath-obstacles',JSON.stringify(all));
+    renderObstacles();renderObstacleReportsList();setObstacleSyncStatus('Голос учтён · статус отметки обновлён');
+  }catch(error){message(error.message||'Не удалось отправить оценку.');}
+}
 function renderObstacleReportsList(){
   const host=document.getElementById('obstacleReportsList');
   if(!host)return;
   host.replaceChildren();
   const reports=readObstacles().slice().reverse();
   if(!reports.length){const empty=document.createElement('p');empty.className='info';empty.textContent='Пока нет отметок препятствий.';host.appendChild(empty);return;}
-  const heading=document.createElement('strong');heading.className='obstacle-list-heading';heading.textContent='Мои отметки ('+reports.length+')';host.appendChild(heading);
+  const heading=document.createElement('strong');heading.className='obstacle-list-heading';heading.textContent='Отметки на этом устройстве и из общей базы ('+reports.length+')';host.appendChild(heading);
   reports.forEach(report=>{
     const row=document.createElement('div');row.className='obstacle-report-row';
     const details=document.createElement('div');details.className='obstacle-report-details';
     const title=document.createElement('strong');title.textContent=report.kind||'Препятствие';
     const note=document.createElement('small');note.textContent=report.description||'Без комментария';
-    const status=document.createElement('small');status.textContent='Не проверено · '+new Date(report.createdAt||Date.now()).toLocaleDateString('ru-RU');
+    const status=document.createElement('small');
+    const statusLabel={unverified:'Не проверено',confirmed:'Подтверждено пользователями',disputed:'Оспаривается',resolved:'Устранено'};
+    status.textContent=(statusLabel[report.status]||'Не проверено')+' · '+new Date(report.createdAt||Date.now()).toLocaleDateString('ru-RU')+(report.source==='shared'?' · общая база':' · только это устройство');
     details.append(title,note,status);
-    const remove=document.createElement('button');remove.type='button';remove.className='obstacle-remove';remove.textContent='Удалить';remove.setAttribute('aria-label','Удалить отметку: '+(report.kind||'препятствие'));
-    remove.addEventListener('click',()=>{
-      const remaining=readObstacles().filter(item=>report.id ? item.id!==report.id : !(item.createdAt===report.createdAt && item.kind===report.kind && JSON.stringify(item.coordinates)===JSON.stringify(report.coordinates)));
-      localStorage.setItem('allpath-obstacles',JSON.stringify(remaining));
-      renderObstacles();renderObstacleReportsList();evaluateRouteAccessibility();
-      message('Отметка удалена с этого устройства.');
-    });
-    row.append(details,remove);host.appendChild(row);
+    if(report.source==='shared'){
+      const counts=document.createElement('small');counts.textContent='Подтверждения: '+(report.confirmations||0)+' · Оспаривания: '+(report.disputes||0);details.appendChild(counts);
+      if(report.reporterId!==obstacleDeviceId()){
+        const actions=document.createElement('div');actions.className='obstacle-vote-actions';
+        const yes=document.createElement('button');yes.type='button';yes.className='obstacle-vote';yes.textContent='✓ Подтвердить';yes.addEventListener('click',()=>voteSharedObstacle(report.id,true));
+        const no=document.createElement('button');no.type='button';no.className='obstacle-vote obstacle-vote-dispute';no.textContent='! Оспорить';no.addEventListener('click',()=>voteSharedObstacle(report.id,false));
+        actions.append(yes,no);details.appendChild(actions);
+      }
+    }
+    if(report.source!=='shared'){
+      const remove=document.createElement('button');remove.type='button';remove.className='obstacle-remove';remove.textContent='Удалить';remove.setAttribute('aria-label','Удалить локальную отметку: '+(report.kind||'препятствие'));
+      remove.addEventListener('click',()=>{
+        const remaining=readObstacles().filter(item=>item.id!==report.id);
+        localStorage.setItem('allpath-obstacles',JSON.stringify(remaining));
+        renderObstacles();renderObstacleReportsList();evaluateRouteAccessibility();
+        message('Локальная отметка удалена с этого устройства.');
+      });
+      row.append(details,remove);
+    }else row.append(details);
+    host.appendChild(row);
   });
 }
 function readObstacles() {
@@ -2113,7 +2187,7 @@ async function restoreSavedRoute(){
     message('Последний построенный маршрут восстановлен. Проверь актуальность условий на пути.');
   }catch(error){console.warn('Saved route could not be restored:',error);message('Последний маршрут сохранён, но сейчас не удалось его восстановить. Проверь подключение к интернету.');}
 }
-map.on('load',()=>{renderObstacles();renderObstacleReportsList();restoreSavedRoute();});
+map.on('load',()=>{renderObstacles();renderObstacleReportsList();loadSharedObstacleReports();restoreSavedRoute();});
 
 </script>
 <script>
