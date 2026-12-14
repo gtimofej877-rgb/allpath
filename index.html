@@ -962,37 +962,83 @@ function applyMapTheme(theme) {
 function toggleTheme() {
   applyMapTheme(currentTheme === 'dark' ? 'light' : 'dark');
 }
-function toggleFirstPerson() {
-  firstPersonEnabled = !firstPersonEnabled;
-  const button = document.getElementById('firstPersonToggle');
-  if (button) {
-    button.classList.toggle('active', firstPersonEnabled);
-    button.textContent = firstPersonEnabled ? '1P ✓' : '➤';
+function setFirstPersonButton(active) {
+  const button=document.getElementById('firstPersonToggle');
+  if(button){
+    button.classList.toggle('active',active);
+    button.textContent=active ? '1P ✓' : '➤';
+    button.title=active ? 'Выключить режим навигации 3D' : 'Режим навигации 3D';
   }
-  if (!firstPersonEnabled) {
-    if (!navigationActive && locationWatchId !== null) navigator.geolocation.clearWatch(locationWatchId);
-    if (!navigationActive) locationWatchId = null;
-    lastFollowPosition = null;
-    map.easeTo({ pitch:mapMode === '3d' ? 48 : 0, zoom:16.5, bearing:mapMode === '3d' ? -12 : 0, duration:500 });
+}
+function firstPersonCameraOptions(center, duration=650) {
+  const height=map.getContainer().clientHeight || 420;
+  return {
+    center,
+    zoom:18.6,
+    pitch:62,
+    bearing:lastHeading,
+    padding:{top:0,right:0,bottom:Math.round(height*0.34),left:0},
+    duration,
+    essential:true
+  };
+}
+function enableCompassHeading() {
+  if(window.__allpathCompassListening) return;
+  window.__allpathCompassListening=true;
+  window.addEventListener('deviceorientation',event=>{
+    if(!firstPersonEnabled) return;
+    let heading=null;
+    if(typeof event.webkitCompassHeading==='number' && Number.isFinite(event.webkitCompassHeading)){
+      heading=event.webkitCompassHeading;
+    } else if(event.absolute===true && typeof event.alpha==='number' && Number.isFinite(event.alpha)){
+      heading=(360-event.alpha+360)%360;
+    }
+    // GPS course remains preferable while moving; compass fills the stationary gap.
+    if(heading!==null && (!lastGpsPosition || !navigationActive)){
+      lastHeading=heading;
+      if(userPosition && firstPersonEnabled){
+        map.easeTo(firstPersonCameraOptions(userPosition,250));
+      }
+    }
+  },true);
+}
+function toggleFirstPerson() {
+  firstPersonEnabled=!firstPersonEnabled;
+  setFirstPersonButton(firstPersonEnabled);
+  if(!firstPersonEnabled){
+    lastFollowPosition=null;
+    map.easeTo({
+      pitch:mapMode==='3d'?48:0,
+      zoom:16.5,
+      bearing:mapMode==='3d'?-12:0,
+      padding:{top:0,right:0,bottom:0,left:0},
+      duration:550
+    });
+    if(!navigationActive && locationWatchId!==null){
+      navigator.geolocation.clearWatch(locationWatchId);
+      locationWatchId=null;
+    }
     message('Обычный режим карты включён.');
     return;
   }
-  if (!navigator.geolocation) {
-    firstPersonEnabled = false;
-    if(button) { button.classList.remove('active'); button.textContent='➤'; }
+  if(!navigator.geolocation){
+    firstPersonEnabled=false;
+    setFirstPersonButton(false);
     message('Геолокация не поддерживается браузером.');
     return;
   }
-  if (mapMode !== '3d') {
-    mapMode = '3d';
-    if (map.isStyleLoaded()) addMapEnhancements();
-    const modeButton=document.getElementById('mapModeToggle');
-    const modeLabel=document.getElementById('mapModeLabel');
-    if(modeButton) modeButton.textContent='2D';
-    if(modeLabel) modeLabel.textContent='3D-КАРТА · КАЛИНИНГРАД';
+  mapMode='3d';
+  if(map.isStyleLoaded()) addMapEnhancements();
+  const modeButton=document.getElementById('mapModeToggle');
+  const modeLabel=document.getElementById('mapModeLabel');
+  if(modeButton) modeButton.textContent='2D';
+  if(modeLabel) modeLabel.textContent='НАВИГАЦИЯ 3D · КАЛИНИНГРАД';
+  enableCompassHeading();
+  if(userPosition){
+    map.easeTo(firstPersonCameraOptions(userPosition,900));
   }
-  message('Режим от первого лица включён. Ожидаем GPS и направление движения…');
-  if (!navigationActive) startGpsWatch();
+  message('3D-навигация включена. Камера будет следовать за GPS и направлением движения.');
+  if(!navigationActive) startGpsWatch();
 }
 function calculateBearing(from, to) {
   const rad = value => value * Math.PI / 180;
@@ -1003,34 +1049,40 @@ function calculateBearing(from, to) {
   return deg(Math.atan2(y,x));
 }
 function startGpsWatch() {
-  if (!navigator.geolocation) { message('Геолокация не поддерживается.'); return; }
-  if (locationWatchId !== null) navigator.geolocation.clearWatch(locationWatchId);
-  locationWatchId = navigator.geolocation.watchPosition(position => {
+  if(!navigator.geolocation){message('Геолокация не поддерживается.');return;}
+  if(locationWatchId!==null) navigator.geolocation.clearWatch(locationWatchId);
+  locationWatchId=navigator.geolocation.watchPosition(position=>{
     const next=[position.coords.longitude,position.coords.latitude];
     userPosition=next;
     const previous=lastGpsPosition;
-    if (typeof position.coords.heading === 'number' && Number.isFinite(position.coords.heading) && position.coords.speed !== 0) {
-      lastHeading=position.coords.heading;
-    } else if (previous && new maplibregl.LngLat(previous[0],previous[1]).distanceTo(new maplibregl.LngLat(next[0],next[1])) > 2) {
-      lastHeading=calculateBearing(previous,next);
+    const gpsHeading=position.coords.heading;
+    const gpsSpeed=position.coords.speed;
+    if(typeof gpsHeading==='number' && Number.isFinite(gpsHeading) && gpsHeading>=0 && (gpsSpeed===null || gpsSpeed>0.6)){
+      lastHeading=gpsHeading;
+    }else if(previous){
+      const moved=new maplibregl.LngLat(previous[0],previous[1]).distanceTo(new maplibregl.LngLat(next[0],next[1]));
+      if(moved>3) lastHeading=calculateBearing(previous,next);
     }
     lastGpsPosition=next.slice();
-    if (userMarker) userMarker.setLngLat(next);
+    if(userMarker) userMarker.setLngLat(next);
     else userMarker=new maplibregl.Marker({color:'#caff35'}).setLngLat(next).addTo(map);
-    if (firstPersonEnabled) {
-      const movedEnough=!lastFollowPosition || new maplibregl.LngLat(lastFollowPosition[0],lastFollowPosition[1]).distanceTo(new maplibregl.LngLat(next[0],next[1])) >= 2;
-      if (movedEnough) {
+    if(firstPersonEnabled){
+      const movedEnough=!lastFollowPosition ||
+        new maplibregl.LngLat(lastFollowPosition[0],lastFollowPosition[1]).distanceTo(new maplibregl.LngLat(next[0],next[1]))>=3;
+      if(movedEnough){
         lastFollowPosition=next.slice();
-        map.easeTo({center:next,zoom:18.5,pitch:78,bearing:lastHeading,duration:450,essential:true});
+        map.easeTo(firstPersonCameraOptions(next,700));
+      }else if(map.getPitch()<55){
+        map.easeTo(firstPersonCameraOptions(next,500));
       }
     }
-    if (navigationActive) updateNavigationProgress(next);
-  }, error => {
-    const reason=error && error.code===1 ? 'Разреши доступ к геопозиции в браузере.' : 'GPS временно недоступен. Проверь сигнал и разрешение геолокации.';
+    if(navigationActive) updateNavigationProgress(next);
+  },error=>{
+    const reason=error&&error.code===1?'Разреши доступ к геопозиции в браузере.':'GPS временно недоступен. Проверь сигнал и разрешение геолокации.';
     message(reason);
     const detail=document.getElementById('navLiveDetail');
     if(detail) detail.textContent=reason;
-  }, {enableHighAccuracy:true,maximumAge:1000,timeout:20000});
+  },{enableHighAccuracy:true,maximumAge:1000,timeout:20000});
 }
 function toggleMapMode() {
   mapMode = mapMode === '2d' ? '3d' : '2d';
@@ -1071,7 +1123,8 @@ function locateUser() {
         .setPopup(new maplibregl.Popup().setText('Ваше местоположение'))
         .addTo(map);
 
-      map.flyTo({ center:userPosition, zoom:firstPersonEnabled ? 18.2 : 16.5, pitch:firstPersonEnabled ? 74 : (mapMode === '3d' ? 48 : 0), bearing:firstPersonEnabled ? lastHeading : (mapMode === '3d' ? -12 : 0), essential:true });
+      if(firstPersonEnabled) map.flyTo(firstPersonCameraOptions(userPosition,900));
+      else map.flyTo({center:userPosition,zoom:mapMode==='3d'?16.5:16.5,pitch:mapMode==='3d'?48:0,bearing:mapMode==='3d'?-12:0,essential:true});
 
       message('Местоположение определено.');
     },
