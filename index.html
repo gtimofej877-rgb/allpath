@@ -893,7 +893,7 @@ document.querySelectorAll('.bottom-nav .nav-tab[data-target]').forEach(tab=>{
 // Restore the last selected screen when the app is reopened.
 let savedAppScreen='map';
 try{savedAppScreen=localStorage.getItem('allpath-active-screen')||'map';}catch(_){}
-openAppScreen(savedAppScreen);
+window.addEventListener('load',()=>openAppScreen(savedAppScreen),{once:true});
 const map = new maplibregl.Map({
   container: 'map',
   style: 'https://tiles.openfreemap.org/styles/liberty',
