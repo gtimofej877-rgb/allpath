@@ -25,6 +25,16 @@ create index if not exists obstacle_reports_created_idx
 create index if not exists obstacle_reports_expiry_idx
   on public.obstacle_reports (expires_at);
 
+create table if not exists public.obstacle_report_votes (
+  report_id uuid not null references public.obstacle_reports(id) on delete cascade,
+  voter_id uuid not null,
+  is_confirmed boolean not null,
+  created_at timestamptz not null default now(),
+  primary key (report_id, voter_id)
+);
+alter table public.obstacle_report_votes enable row level security;
+revoke all on public.obstacle_report_votes from anon, authenticated;
+
 alter table public.obstacle_reports enable row level security;
 
 drop policy if exists "Public can read active obstacle reports" on public.obstacle_reports;
@@ -81,21 +91,27 @@ declare
   updated public.obstacle_reports;
 begin
   if p_voter_id is null then raise exception 'Не задан идентификатор устройства'; end if;
-  update public.obstacle_reports
-  set confirmations = confirmations + case when p_is_confirmed then 1 else 0 end,
-      disputes = disputes + case when p_is_confirmed then 0 else 1 end,
+  if not exists (select 1 from public.obstacle_reports where id=p_report_id and expires_at>now() and reporter_id<>p_voter_id) then
+    raise exception 'Отметка не найдена или нельзя голосовать за свою отметку';
+  end if;
+  insert into public.obstacle_report_votes(report_id,voter_id,is_confirmed)
+  values(p_report_id,p_voter_id,p_is_confirmed);
+
+  update public.obstacle_reports r
+  set confirmations = (select count(*) from public.obstacle_report_votes v where v.report_id=r.id and v.is_confirmed),
+      disputes = (select count(*) from public.obstacle_report_votes v where v.report_id=r.id and not v.is_confirmed),
       status = case
-        when confirmations + case when p_is_confirmed then 1 else 0 end >= 2
-             and confirmations + case when p_is_confirmed then 1 else 0 end > disputes + case when p_is_confirmed then 0 else 1 end then 'confirmed'
-        when disputes + case when p_is_confirmed then 0 else 1 end >= 2
-             and disputes + case when p_is_confirmed then 0 else 1 end > confirmations + case when p_is_confirmed then 1 else 0 end then 'disputed'
+        when (select count(*) from public.obstacle_report_votes v where v.report_id=r.id and v.is_confirmed) >= 2
+         and (select count(*) from public.obstacle_report_votes v where v.report_id=r.id and v.is_confirmed) >
+             (select count(*) from public.obstacle_report_votes v where v.report_id=r.id and not v.is_confirmed) then 'confirmed'
+        when (select count(*) from public.obstacle_report_votes v where v.report_id=r.id and not v.is_confirmed) >= 2
+         and (select count(*) from public.obstacle_report_votes v where v.report_id=r.id and not v.is_confirmed) >
+             (select count(*) from public.obstacle_report_votes v where v.report_id=r.id and v.is_confirmed) then 'disputed'
         else 'unverified' end,
-      updated_at = now(),
-      expires_at = now() + interval '30 days'
-  where id = p_report_id and expires_at > now()
-    and reporter_id <> p_voter_id
-  returning * into updated;
-  if not found then raise exception 'Отметка не найдена или голосовать за свою отметку нельзя'; end if;
+      updated_at=now(),
+      expires_at=now()+interval '30 days'
+  where r.id=p_report_id
+  returning r.* into updated;
   return updated;
 end;
 $$;
