@@ -697,6 +697,51 @@ body.light-theme .bottom-nav .nav-tab.active{color:#466500;background:#b9e93645}
 .allpath-voice-widget{grid-column:auto!important}
 @keyframes screen-enter{from{opacity:.65;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
 @media(min-width:700px){.app-screen{min-height:calc(100svh - 150px)}}
+
+/* Map-first home screen: use the available viewport and keep a clear primary action. */
+.app-screen[data-screen="map"] { min-height:calc(100svh - 145px); }
+.app-screen[data-screen="map"] .screen-heading { padding:3px 4px 9px; }
+.app-screen[data-screen="map"] .screen-heading h1 { font-size:20px; margin-bottom:2px; }
+.app-screen[data-screen="map"] .screen-heading p { font-size:11px; }
+.app-screen[data-screen="map"] #home { min-height:0; }
+.app-screen[data-screen="map"] #map {
+  height:clamp(430px, calc(100svh - 225px), 820px);
+  min-height:430px;
+}
+.map-route-cta {
+  position:absolute; z-index:9; left:14px; bottom:14px;
+  display:flex; align-items:center; gap:10px;
+  width:auto; max-width:calc(100% - 88px); min-height:56px;
+  padding:8px 13px; border-radius:16px;
+  color:#f4f8ed; text-align:left;
+  background:rgba(13,20,15,.94); border:1px solid #718044;
+  box-shadow:0 8px 24px #0009; backdrop-filter:blur(12px);
+}
+.map-route-cta > span:first-child {
+  display:grid; place-items:center; width:34px; height:34px; flex:0 0 34px;
+  border-radius:11px; background:#caff35; color:#152000; font-size:22px;
+}
+.map-route-cta strong { display:block; font-size:11px; line-height:1.2; }
+.map-route-cta small { display:block; margin-top:3px; color:#c0cbb8; font-size:9px; font-weight:500; }
+.map-route-cta > b { margin-left:3px; color:#caff35; font-size:19px; }
+.map-route-cta:active { transform:scale(.97); }
+.app-screen[data-screen="map"] .map-status {
+  top:55px; bottom:auto; left:14px; max-width:calc(100% - 80px);
+}
+body.light-theme .map-route-cta {
+  color:#17251b; background:rgba(255,255,255,.96);
+  border-color:#a9bd7a; box-shadow:0 8px 24px #52616b30;
+}
+body.light-theme .map-route-cta small { color:#58685d; }
+@media(max-width:380px) {
+  .app-screen[data-screen="map"] .screen-heading { padding-bottom:7px; }
+  .app-screen[data-screen="map"] #map { height:clamp(410px, calc(100svh - 210px), 820px); min-height:410px; }
+  .map-route-cta { left:10px; bottom:10px; min-height:52px; padding:7px 10px; }
+}
+@media(min-width:700px) {
+  .app-screen[data-screen="map"] #map { height:clamp(500px, calc(100svh - 225px), 850px); }
+}
+
 </style>
 </head>
 
@@ -719,6 +764,7 @@ body.light-theme .bottom-nav .nav-tab.active{color:#466500;background:#b9e93645}
   <div class="map-tag" id="mapModeLabel">2D-КАРТА · КАЛИНИНГРАД</div>
   <div id="map"></div>
   <div id="mapStatus" class="map-status">Загружаем карту Калининграда…</div>
+  <button class="map-route-cta" type="button" onclick="openAppScreen('route')"><span>⌁</span><span><strong>Построить маршрут</strong><small>Выбрать пункт назначения</small></span><b>→</b></button>
   <div class="map-fab-stack">
     <button class="map-fab" type="button" aria-label="Моё местоположение" onclick="locateUser()">⌖</button>
     <button class="map-fab" id="mapModeToggle" type="button" aria-label="Переключить режим 2D/3D" title="Включить 3D" onclick="toggleMapMode()">3D</button>
