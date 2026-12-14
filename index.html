@@ -1420,6 +1420,36 @@ function drawRouteOnMap(coordinates, sourceId='allpath-route', lineId='allpath-r
     map.addLayer({id:lineId,type:'line',source:sourceId,layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':color,'line-width':width,'line-opacity':0.92}});
   }
 }
+function drawPrimaryRouteOnMap(coordinates){
+  if(!Array.isArray(coordinates)||coordinates.length<2)return;
+  if(!map.isStyleLoaded()){
+    map.once('idle',()=>drawPrimaryRouteOnMap(coordinates));
+    return;
+  }
+  const data={type:'Feature',properties:{},geometry:{type:'LineString',coordinates}};
+  const sourceId='allpath-primary-route';
+  if(map.getSource(sourceId))map.getSource(sourceId).setData(data);
+  else map.addSource(sourceId,{type:'geojson',data});
+  if(!map.getLayer('allpath-primary-route-casing'))map.addLayer({
+    id:'allpath-primary-route-casing',type:'line',source:sourceId,
+    layout:{'line-cap':'round','line-join':'round'},
+    paint:{'line-color':'#172018','line-width':15,'line-opacity':0.92}
+  });
+  if(!map.getLayer('allpath-primary-route-line'))map.addLayer({
+    id:'allpath-primary-route-line',type:'line',source:sourceId,
+    layout:{'line-cap':'round','line-join':'round'},
+    paint:{'line-color':'#caff35','line-width':9,'line-opacity':1}
+  });
+}
+function focusRouteOnMap(coordinates,duration=850){
+  if(!Array.isArray(coordinates)||coordinates.length<2)return;
+  openAppScreen('map');
+  requestAnimationFrame(()=>{
+    map.resize();
+    const bounds=coordinates.reduce((b,p)=>b.extend(p),new maplibregl.LngLatBounds(coordinates[0],coordinates[0]));
+    map.fitBounds(bounds,{padding:{top:90,bottom:260,left:48,right:48},pitch:mapMode==='3d'?48:0,bearing:mapMode==='3d'?-12:0,duration});
+  });
+}
 function renderAlternatives(trips) {
   const host=document.getElementById('routeAlternatives');
   host.replaceChildren();
@@ -1444,8 +1474,8 @@ function renderAlternatives(trips) {
       if(map.getLayer('allpath-alt-'+index+'-line')) map.setPaintProperty('allpath-alt-'+index+'-line','line-color','#caff35');
       trips.forEach((other,j)=>{if(j!==index && map.getLayer('allpath-alt-'+j+'-line')) map.setPaintProperty('allpath-alt-'+j+'-line','line-color','#7d8992');});
       showRouteDetails(trip);
-      const bounds=coords.reduce((b,p)=>b.extend(p),new maplibregl.LngLatBounds(coords[0],coords[0]));
-      map.fitBounds(bounds,{padding:55,pitch:mapMode==='3d'?48:0,duration:600});
+      drawPrimaryRouteOnMap(coords);
+      focusRouteOnMap(coords,600);
       message('Выбран маршрут '+(index+1)+'. Проверь предупреждения о доступности.');
     });
     host.appendChild(button);
@@ -1490,12 +1520,18 @@ async function requestRoute(originPosition, destination, mobility, showMessage=t
   window.destinationMarker=new maplibregl.Marker({color:'#ffffff'}).setLngLat(destination).setPopup(new maplibregl.Popup().setText('Пункт назначения')).addTo(map);
   renderAlternatives(trips);
   showRouteDetails(trips[0]);
-  const bounds=routeCoordinates.reduce((b,p)=>b.extend(p),new maplibregl.LngLatBounds(routeCoordinates[0],routeCoordinates[0]));
-  map.fitBounds(bounds,{padding:55,pitch:mapMode==='3d'?48:0,bearing:mapMode==='3d'?-12:0,duration:850});
+  drawPrimaryRouteOnMap(routeCoordinates);
+  focusRouteOnMap(routeCoordinates,850);
   if(showMessage) message('Маршрут построен. Выбери вариант и проверь оценку доступности.');
 }
 async function findRoute() {
-  const destinationText=document.getElementById('destination').value.trim();
+  const mapDestination=document.getElementById('mapDestination');
+  const routeDestination=document.getElementById('destination');
+  const mapOrigin=document.getElementById('mapOrigin');
+  const routeOrigin=document.getElementById('origin');
+  if(mapDestination?.value.trim() && !routeDestination.value.trim())routeDestination.value=mapDestination.value;
+  if(mapOrigin?.value.trim() && !routeOrigin.value.trim())routeOrigin.value=mapOrigin.value;
+  const destinationText=routeDestination.value.trim();
   const mobility=document.getElementById('mobility').value;
   if(!destinationText){message('Сначала введи место назначения.');return;}
   const originText=document.getElementById('origin').value.trim();
@@ -1611,6 +1647,8 @@ function clearRoute() {
     if(map.getSource(sourceId)) map.removeSource(sourceId);
   }
   routeAlternatives=[]; routeCoordinates=[]; activeManeuvers=[]; activeTrip=null; destinationPosition=null;
+  ['allpath-primary-route-line','allpath-primary-route-casing'].forEach(id=>{if(map.getLayer(id))map.removeLayer(id);});
+  if(map.getSource('allpath-primary-route'))map.removeSource('allpath-primary-route');
   try{localStorage.removeItem('allpath-saved-route-v1');}catch(_){};
   document.getElementById('routeAlternatives')?.replaceChildren();
   document.getElementById('accessibilityResult').textContent='Доступность маршрута ещё не оценена.';
