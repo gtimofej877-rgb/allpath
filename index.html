@@ -1805,6 +1805,40 @@ mirrorAddressFields('origin','mapOrigin');
 mirrorAddressFields('mapDestination','destination');
 mirrorAddressFields('destination','mapDestination');
 
+/* Persist route searches and preferences locally so refreshes do not clear them. */
+const ALLPATH_FORM_STORAGE_KEY='allpath-form-state-v1';
+function saveAllpathFormState(){
+  const state={};
+  document.querySelectorAll('.app-shell input[id], .app-shell select[id]').forEach(field=>{
+    if(field.type==='checkbox') state[field.id]={checked:field.checked};
+    else state[field.id]={value:field.value,lat:field.dataset.lat||'',lon:field.dataset.lon||'',selectedName:field.dataset.selectedName||''};
+  });
+  try{localStorage.setItem(ALLPATH_FORM_STORAGE_KEY,JSON.stringify(state));}catch(_){}
+}
+function restoreAllpathFormState(){
+  try{
+    const state=JSON.parse(localStorage.getItem(ALLPATH_FORM_STORAGE_KEY)||'{}');
+    Object.entries(state).forEach(([id,saved])=>{
+      const field=document.getElementById(id);
+      if(!field||!saved)return;
+      if(field.type==='checkbox') field.checked=Boolean(saved.checked);
+      else{
+        field.value=typeof saved.value==='string'?saved.value:'';
+        ['lat','lon','selectedName'].forEach(key=>{
+          if(saved[key])field.dataset[key]=saved[key];
+          else delete field.dataset[key];
+        });
+      }
+    });
+  }catch(_){}
+}
+restoreAllpathFormState();
+document.querySelectorAll('.app-shell input[id], .app-shell select[id]').forEach(field=>{
+  field.addEventListener('input',saveAllpathFormState);
+  field.addEventListener('change',saveAllpathFormState);
+});
+window.addEventListener('pagehide',saveAllpathFormState);
+
 /* Saved places stay on this device/browser. */
 function readFavorites() {
   try { return JSON.parse(localStorage.getItem('allpath-favorites') || '[]').filter(item => item && typeof item.name === 'string'); }
