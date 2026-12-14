@@ -75,9 +75,11 @@ If both platforms exist:
 npm run cap:sync
 ```
 
-## Automated native build checks
+## Automated iOS build check
 
-The GitHub Actions workflow builds an Android debug APK and an iOS Simulator app on separate runners. The generated projects and build outputs are temporary CI artifacts; they are not committed to the repository. Download the artifacts from the successful `ALLPATH native build` workflow run.
+The current GitHub Actions workflow is intentionally focused on the iOS Simulator build while Android setup is paused for troubleshooting. It creates a temporary iOS project, builds the Simulator app and uploads `allpath-ios-simulator.zip` as an artifact. The generated project and build output are not committed to the repository.
+
+This is a Simulator build, not yet an installable App Store or physical-iPhone release. Installing on a real iPhone or distributing through TestFlight requires Apple signing credentials, an Apple Developer team and device/distribution provisioning.
 
 ## Important product limitations
 
