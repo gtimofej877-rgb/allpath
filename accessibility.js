@@ -1,7 +1,7 @@
 (() => {
   'use strict';
   const KEY = 'allpath-accessibility-v1';
-  const defaults = { blind:false, lowVision:false, deaf:false, deafblind:false, speech:true, haptics:true };
+  const defaults = { blind:false, lowVision:false, deaf:false, deafblind:false, speech:true, haptics:true, voiceControl:true };
   let settings = (() => { try { return { ...defaults, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch (_) { return { ...defaults }; } })();
   const style = document.createElement('style');
   style.textContent = \`
@@ -44,7 +44,7 @@
       <p>Выбери один или несколько режимов. ALLPATH сочетает голосовые, визуальные и тактильные подсказки.</p>
       <div id="allpath-access-options"></div>
       <p><strong>Важно:</strong> вибрация зависит от устройства и браузера. Для подробных инструкций слепоглухим пользователям понадобится совместимый Брайль-дисплей и системная поддержка специальных возможностей.</p>
-      <div class="allpath-access-actions">
+      <button type="button" class="allpath-access-test" id="allpath-voice-start" style="width:100%;min-height:46px;margin:8px 0">🎙 Запустить голосовое управление</button>\n      <div class="allpath-access-actions">
         <button type="button" class="allpath-access-test" id="allpath-haptic-test">Проверить вибрацию</button>
         <button type="button" class="allpath-access-close" id="allpath-access-close">Закрыть</button>
       </div>
@@ -58,7 +58,7 @@
     ['deaf','Глухой или слабослышащий пользователь','Текстовые предупреждения и тактильные сигналы вместо обязательных звуковых подсказок.'],
     ['deafblind','Слепоглухой пользователь','Тактильные последовательности и текст для совместимого Брайль-дисплея.'],
     ['speech','Разрешить голосовые подсказки','Можно отключить, если звук не нужен или недоступен.'],
-    ['haptics','Тактильные сигналы','Вибрация при поворотах, отклонении от маршрута и прибытии.']
+    ['haptics','Тактильные сигналы','Вибрация при поворотах, отклонении от маршрута и прибытии.'],\n    ['voiceControl','Голосовое управление','Команды на русском языке через микрофон. Браузер запросит разрешение.']
   ];
   const host=dialog.querySelector('#allpath-access-options');
   options.forEach(([key,title,description])=>{
@@ -66,7 +66,7 @@
     const input=document.createElement('input'); input.type='checkbox'; input.checked=Boolean(settings[key]); input.dataset.key=key;
     input.addEventListener('change',()=>{
       settings[key]=input.checked;
-      if(key==='deafblind'&&input.checked){settings.haptics=true;const h=host.querySelector('[data-key="haptics"]');if(h)h.checked=true;}
+      if(key==='deafblind'&&input.checked){settings.haptics=true;settings.speech=false;const h=host.querySelector('[data-key="haptics"]');if(h)h.checked=true;const sp=host.querySelector('[data-key="speech"]');if(sp)sp.checked=false;}\n      if(key==='deaf'&&input.checked){settings.speech=false;const sp=host.querySelector('[data-key="speech"]');if(sp)sp.checked=false;}
       save();
     });
     const copy=document.createElement('span'); const strong=document.createElement('strong'); strong.textContent=title;
@@ -107,6 +107,44 @@
     const original=window.speakStatusText;
     window.speakStatusText=function(text){signal('status',text);if(settings.speech&&!settings.deafblind)return original.apply(this,arguments);};
   }
-  window.ALLPATHAccessibility={getSettings:()=>({...settings}),announce,signal};
+
+  function startVoiceControl(){
+    if(!settings.voiceControl){announce('Сначала включите голосовое управление в настройках.');return;}
+    const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+    if(!Recognition){announce('Голосовое распознавание не поддерживается этим браузером. Используйте экранные кнопки или системный скринридер.');return;}
+    const recognition=new Recognition();
+    recognition.lang='ru-RU'; recognition.interimResults=false; recognition.maxAlternatives=1;
+    const button=dialog.querySelector('#allpath-voice-start');
+    button.disabled=true; button.textContent='🎙 Слушаю команду…';
+    recognition.onresult=(event)=>{
+      const command=String(event.results?.[0]?.[0]?.transcript||'').toLowerCase().trim();
+      announce('Распознано: '+command);
+      if(/повтори|следующий поворот|озвучь маршрут/.test(command)){
+        if(typeof window.speakNextTurn==='function')window.speakNextTurn();
+      }else if(/где я|моё местоположение|мое местоположение/.test(command)){
+        if(typeof window.speakStatus==='function')window.speakStatus();
+        else announce('Чтобы определить местоположение, нажмите кнопку «Взять моё местоположение».');
+      }else if(/начни навигацию|старт навигации/.test(command)){
+        if(typeof window.startNavigation==='function')window.startNavigation();
+      }else if(/останови навигацию|стоп навигации/.test(command)){
+        if(typeof window.stopNavigation==='function')window.stopNavigation();
+      }else if(/построй маршрут/.test(command)){
+        announce('Введите адрес отправления и прибытия, затем нажмите «Построить маршрут».');
+      }else{
+        announce('Команда не распознана. Скажите: повтори, где я, начни навигацию или останови навигацию.');
+      }
+    };
+    recognition.onerror=(event)=>announce(event.error==='not-allowed'?'Нет доступа к микрофону. Разрешите его в настройках браузера.':'Голосовое управление: '+event.error);
+    recognition.onend=()=>{button.disabled=false;button.textContent='🎙 Запустить голосовое управление';};
+    try{recognition.start();}catch(_){button.disabled=false;button.textContent='🎙 Запустить голосовое управление';announce('Не удалось запустить микрофон.');}
+  }
+  dialog.querySelector('#allpath-voice-start').addEventListener('click',startVoiceControl);
+
+  if(typeof window.rerouteFromCurrentPosition==='function'){
+    const originalReroute=window.rerouteFromCurrentPosition;
+    window.rerouteFromCurrentPosition=async function(){signal('offRoute','Вы отклонились от маршрута. Перестраиваем путь.');return originalReroute.apply(this,arguments);};
+  }
+
+  window.ALLPATHAccessibility={getSettings:()=>({...settings}),announce,signal,startVoiceControl};
   save();
 })();
