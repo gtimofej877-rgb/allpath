@@ -21,6 +21,7 @@
     '.allpath-voice-toggle:checked:before{transform:translateX(16px)}',
     '.allpath-voice-start{width:100%;min-height:25px;margin:0;border:0;border-radius:8px;background:#caff35;color:#142000;font-weight:900;font-size:9px;padding:3px 1px}',
     '.allpath-voice-start:disabled{opacity:.45}',
+    '.bottom-nav{grid-template-columns:repeat(5,minmax(0,1fr));align-items:center}',
     '.bottom-nav .allpath-voice-widget{grid-column:auto;align-self:stretch}',
     '.bottom-nav .allpath-voice-head>span{font-size:9px;letter-spacing:0}',
     '.bottom-nav .allpath-voice-start{white-space:nowrap}',
