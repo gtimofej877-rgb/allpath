@@ -40,7 +40,7 @@ alter table public.obstacle_reports enable row level security;
 drop policy if exists "Public can read active obstacle reports" on public.obstacle_reports;
 create policy "Public can read active obstacle reports"
   on public.obstacle_reports for select to anon, authenticated
-  using (expires_at > now());
+  using (expires_at > now() - interval '30 days');
 
 -- Writes are intentionally exposed only through constrained RPC functions.
 revoke insert, update, delete on public.obstacle_reports from anon, authenticated;
@@ -91,11 +91,13 @@ declare
   updated public.obstacle_reports;
 begin
   if p_voter_id is null then raise exception 'Не задан идентификатор устройства'; end if;
-  if not exists (select 1 from public.obstacle_reports where id=p_report_id and expires_at>now() and reporter_id<>p_voter_id) then
+  if not exists (select 1 from public.obstacle_reports where id=p_report_id and expires_at>now() - interval '30 days' and status<>'resolved' and reporter_id<>p_voter_id) then
     raise exception 'Отметка не найдена или нельзя голосовать за свою отметку';
   end if;
   insert into public.obstacle_report_votes(report_id,voter_id,is_confirmed)
-  values(p_report_id,p_voter_id,p_is_confirmed);
+  values(p_report_id,p_voter_id,p_is_confirmed)
+  on conflict (report_id, voter_id) do nothing;
+  if not found then raise exception 'Вы уже голосовали за эту отметку'; end if;
 
   update public.obstacle_reports r
   set confirmations = (select count(*) from public.obstacle_report_votes v where v.report_id=r.id and v.is_confirmed),
@@ -120,3 +122,52 @@ revoke all on function public.submit_obstacle_report(text,text,double precision,
 revoke all on function public.vote_obstacle_report(uuid,uuid,boolean) from public;
 grant execute on function public.submit_obstacle_report(text,text,double precision,double precision,uuid) to anon, authenticated;
 grant execute on function public.vote_obstacle_report(uuid,uuid,boolean) to anon, authenticated;
+
+
+-- Resolution reports: "the problem has been fixed". One report from the author
+-- resolves immediately; otherwise two different devices are required.
+create table if not exists public.obstacle_report_resolutions (
+  report_id uuid not null references public.obstacle_reports(id) on delete cascade,
+  voter_id uuid not null,
+  created_at timestamptz not null default now(),
+  primary key (report_id, voter_id)
+);
+alter table public.obstacle_report_resolutions enable row level security;
+revoke all on public.obstacle_report_resolutions from anon, authenticated;
+
+create or replace function public.resolve_obstacle_report(
+  p_report_id uuid,
+  p_voter_id uuid
+) returns public.obstacle_reports
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  target public.obstacle_reports;
+  updated public.obstacle_reports;
+begin
+  if p_voter_id is null then raise exception 'Не задан идентификатор устройства'; end if;
+  select * into target from public.obstacle_reports
+   where id=p_report_id and expires_at>now() - interval '30 days';
+  if not found then raise exception 'Отметка не найдена'; end if;
+
+  insert into public.obstacle_report_resolutions(report_id,voter_id)
+  values(p_report_id,p_voter_id)
+  on conflict (report_id, voter_id) do nothing;
+  if not found then raise exception 'Вы уже сообщали об устранении этой проблемы'; end if;
+
+  update public.obstacle_reports r
+  set status = case
+        when r.reporter_id = p_voter_id
+          or (select count(*) from public.obstacle_report_resolutions x where x.report_id=r.id) >= 2
+        then 'resolved' else r.status end,
+      updated_at = now()
+  where r.id = p_report_id
+  returning r.* into updated;
+  return updated;
+end;
+$$;
+
+revoke all on function public.resolve_obstacle_report(uuid,uuid) from public;
+grant execute on function public.resolve_obstacle_report(uuid,uuid) to anon, authenticated;

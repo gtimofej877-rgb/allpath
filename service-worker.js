@@ -1,7 +1,9 @@
-const CACHE_NAME = 'allpath-shell-v1';
+const CACHE_NAME = 'allpath-shell-v2';
 const APP_SHELL = [
   './',
   './index.html',
+  './accessibility.js',
+  './backend-config.js',
   './manifest.webmanifest',
   './icons/allpath.svg'
 ];
@@ -21,17 +23,18 @@ self.addEventListener('fetch', event => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  // Network-first so updates reach users; cache is only an offline fallback.
   event.respondWith((async () => {
-    const cached = await caches.match(request);
-    if (cached) return cached;
     try {
       const response = await fetch(request);
-      if (response.ok && (url.pathname.endsWith('.html') || url.pathname.endsWith('.webmanifest') || url.pathname.endsWith('.svg'))) {
+      if (response.ok && /\.(html|js|webmanifest|svg)$|\/$/.test(url.pathname)) {
         const cache = await caches.open(CACHE_NAME);
         cache.put(request, response.clone());
       }
       return response;
     } catch (error) {
+      const cached = await caches.match(request);
+      if (cached) return cached;
       if (request.mode === 'navigate') {
         return (await caches.match('./index.html')) || Response.error();
       }

@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 
 const root = process.cwd();
 const output = resolve(root, 'www');
-const required = ['index.html', 'accessibility.js', 'manifest.webmanifest', 'service-worker.js', 'icons'];
+const required = ['index.html', 'accessibility.js', 'backend-config.js', 'manifest.webmanifest', 'service-worker.js', 'icons'];
 for (const item of required) {
   try { await access(resolve(root, item), constants.R_OK); }
   catch { throw new Error(`Required web asset is missing: ${item}`); }

@@ -119,9 +119,49 @@
     syncVoiceWidget();
     announce('Настройки доступности сохранены.');
   }
-  function vibrate(pattern){
-    if(!settings.haptics||!('vibrate' in navigator))return false;
-    try{return navigator.vibrate(pattern);}catch(_){return false;}
+  // Returns Promise<{ok:boolean, via:'native'|'web'|null, reason:string}>.
+  // ok:true means the OS accepted the command; the device may still suppress it
+  // (silent mode, battery saver, system "touch feedback" setting off).
+  function nativeHaptics(){
+    try{
+      const cap=window.Capacitor;
+      if(cap&&typeof cap.isNativePlatform==='function'&&cap.isNativePlatform()&&cap.Plugins&&cap.Plugins.Haptics)return cap.Plugins.Haptics;
+    }catch(_){}
+    return null;
+  }
+  const sleep=ms=>new Promise(resolve=>window.setTimeout(resolve,ms));
+  async function vibrate(pattern,options){
+    const force=Boolean(options&&options.force);
+    if(!settings.haptics&&!force)return {ok:false,via:null,reason:'off'};
+    const seq=(Array.isArray(pattern)?pattern:[pattern]).map(n=>Math.max(0,Number(n)||0));
+    const native=nativeHaptics();
+    if(native){
+      try{
+        for(let i=0;i<seq.length;i++){
+          if(i%2===0){
+            if(seq[i]>0)await native.vibrate({duration:Math.min(seq[i],1000)});
+            await sleep(seq[i]);
+          }else await sleep(seq[i]);
+        }
+        return {ok:true,via:'native',reason:''};
+      }catch(error){
+        return {ok:false,via:'native',reason:'native-error:'+(error&&error.message?error.message:String(error))};
+      }
+    }
+    if(typeof navigator.vibrate!=='function')return {ok:false,via:null,reason:'unsupported'};
+    try{
+      const accepted=navigator.vibrate(seq);
+      return accepted?{ok:true,via:'web',reason:''}:{ok:false,via:'web',reason:'rejected'};
+    }catch(error){
+      return {ok:false,via:'web',reason:'web-error:'+(error&&error.message?error.message:String(error))};
+    }
+  }
+  function explainHapticFailure(result){
+    const r=result.reason||'';
+    if(r==='off')return 'Тактильные сигналы выключены в настройках ALLPATH.';
+    if(r==='unsupported')return 'Вибрация недоступна: этот браузер или устройство не поддерживает Web Vibration API (так в Safari на iPhone). В установленном приложении ALLPATH вибрация работает через нативный модуль.';
+    if(r==='rejected')return 'Система отклонила команду вибрации. Проверьте, что телефон не в беззвучном режиме или экономии заряда, и что в настройках телефона включена вибрация.';
+    return 'Не удалось подать вибрацию: '+r.replace(/^[a-z-]+:/,'');
   }
   function syncVoiceWidget(){
     const toggle=voiceWidget.querySelector('#allpath-voice-toggle');
@@ -143,7 +183,12 @@
   dialog.querySelector('#allpath-access-close').addEventListener('click',close);
   dialog.addEventListener('click',e=>{if(e.target===dialog)close();});
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&dialog.classList.contains('open'))close();});
-  dialog.querySelector('#allpath-haptic-test').addEventListener('click',()=>announce(vibrate([120,70,120])?'Тестовый тактильный сигнал отправлен.':'Вибрация не поддерживается этим устройством или браузером.'));
+  dialog.querySelector('#allpath-haptic-test').addEventListener('click',async()=>{
+    const result=await vibrate([120,70,120]);
+    announce(result.ok
+      ?'Команда вибрации отправлена ('+(result.via==='native'?'нативный модуль':'браузер')+'). Если вы ничего не почувствовали, проверьте системные настройки вибрации.'
+      :explainHapticFailure(result));
+  });
   voiceWidget.querySelector('#allpath-voice-toggle').addEventListener('change',e=>{
     settings.voiceControl=e.target.checked;
     if(!settings.voiceControl && recognition){try{recognition.abort();}catch(_){}}
@@ -153,8 +198,8 @@
 
   function signal(kind,text){
     announce(text||'Обновление навигации: '+kind);
-    const patterns={turn:[100,80,180],warning:[250,100,250,100,250],arrival:[100,70,100,70,260],offRoute:[350,120,350]};
-    vibrate(patterns[kind]||[120,80,120]);
+    const patterns={turn:[100,80,180],warning:[250,100,250,100,250],danger:[400,100,400,100,400],arrival:[100,70,100,70,260],offRoute:[350,120,350]};
+    vibrate(patterns[kind]||[120,80,120]).catch(()=>{});
   }
   function runCommand(command){
     announce('Распознано: '+command);
@@ -209,6 +254,6 @@
     window.rerouteFromCurrentPosition=async function(){signal('offRoute','Вы отклонились от маршрута. Перестраиваем путь.');return original.apply(this,arguments);};
   }
 
-  window.ALLPATHAccessibility={getSettings:()=>Object.assign({},settings),announce,signal,startVoiceControl};
+  window.ALLPATHAccessibility={getSettings:()=>Object.assign({},settings),announce,signal,startVoiceControl,vibrate};
   save();
 })();
