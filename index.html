@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="ALLPATH — доступная навигация по Калининграду с настройками мобильности, GPS-сопровождением и сообщениями о препятствиях.">
 <meta name="theme-color" content="#080a09">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -902,11 +903,69 @@ body.light-theme .obstacle-vote-dispute{background:#fff0e5;color:#8a4c20;border-
 body.light-theme .obstacle-remove{background:#fff0ed;color:#8b3022;border-color:#e4b7ad}
 /* Accessible text alternative for the interactive map. */
 .sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+
+/* Desktop workspace: keep the map and route planner visible together. */
+.skip-link {
+  position:fixed; z-index:3000; top:10px; left:10px;
+  padding:12px 16px; border-radius:10px; background:var(--lime);
+  color:#142000; font-weight:800; transform:translateY(-160%);
+}
+.skip-link:focus { transform:translateY(0); outline:3px solid #fff; outline-offset:3px; }
+@media (min-width:900px) {
+  body { padding:0; background:#080d0a; }
+  .app-shell {
+    width:100%; max-width:1480px; min-height:100svh; margin:0 auto;
+    border-left:1px solid #263129; border-right:1px solid #263129;
+    box-shadow:0 0 90px #0008;
+  }
+  header { min-height:68px; padding:0 30px; }
+  .logo { font-size:23px; }
+  main { width:100%; max-width:none; padding:20px 28px 34px; }
+  .app-screens {
+    display:grid!important;
+    grid-template-columns:minmax(0,1.55fr) minmax(340px,.8fr);
+    align-items:start; gap:18px;
+  }
+  .app-screen[data-screen="map"],
+  .app-screen[data-screen="route"] {
+    display:block!important; min-width:0; min-height:0;
+  }
+  .app-screen[data-screen="profile"] { display:none!important; }
+  .app-screen .screen-heading { padding:3px 4px 12px; }
+  .app-screen .screen-heading h1 { font-size:24px; }
+  .app-screen .screen-heading p { font-size:13px; }
+  .app-screen[data-screen="map"] #home { height:auto; }
+  .app-screen[data-screen="map"] #map {
+    height:clamp(580px,calc(100dvh - 220px),900px);
+    min-height:580px;
+  }
+  .app-screen[data-screen="route"] #route {
+    position:sticky; top:14px; max-height:calc(100dvh - 110px);
+    overflow-y:auto; overscroll-behavior:contain;
+    scrollbar-width:thin;
+  }
+  .bottom-nav {
+    left:50%; width:min(100%,1480px); max-width:1480px;
+    grid-template-columns:repeat(4,minmax(0,1fr))!important;
+    padding-left:28px; padding-right:28px;
+  }
+  footer { padding-bottom:105px; }
+}
+@media (min-width:900px) and (max-width:1120px) {
+  .app-screens { grid-template-columns:minmax(0,1.25fr) minmax(310px,.9fr); gap:12px; }
+  main { padding-left:16px; padding-right:16px; }
+  .app-screen[data-screen="map"] #map { height:clamp(540px,calc(100dvh - 230px),780px); min-height:540px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .skip-link { transition:none!important; }
+}
+
 </style>
 <script src="./backend-config.js"></script>
 </head>
 
 <body>
+<a class="skip-link" href="#map">Перейти к карте</a>
 
 <div class="app-shell">
 <header>
