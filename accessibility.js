@@ -113,14 +113,15 @@
     announce.timer=window.setTimeout(()=>live.classList.remove('show'),4500);
   }
   function save(options){
+    let persisted=true;
     try{localStorage.setItem(KEY,JSON.stringify(settings));}
-    catch(_){announce('Браузер не разрешил сохранить настройки на этом устройстве.');}
+    catch(_){persisted=false;announce('Браузер не разрешил сохранить настройки на этом устройстве.');}
     document.body.classList.toggle('allpath-access-large',settings.lowVision);
     document.body.classList.toggle('allpath-access-contrast',settings.lowVision);
     if(settings.blind)document.body.setAttribute('data-accessibility-mode','blind');
     else document.body.removeAttribute('data-accessibility-mode');
     syncVoiceWidget();
-    if(!options||options.announce!==false)announce('Настройки доступности сохранены.');
+    if(persisted&&(!options||options.announce!==false))announce('Настройки доступности сохранены.');
   }
   // Returns Promise<{ok:boolean, via:'native'|'web'|null, reason:string}>.
   // ok:true means the OS accepted the command; the device may still suppress it
