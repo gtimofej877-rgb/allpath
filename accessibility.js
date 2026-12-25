@@ -8,6 +8,7 @@
   })();
   let recognition = null;
   let listening = false;
+  let previousFocus = null;
 
   const style = document.createElement('style');
   style.textContent = [
@@ -31,7 +32,8 @@
     '.voice-assistant-host .allpath-voice-state{grid-area:state;font-size:11px;text-align:left;white-space:normal}',
     '.voice-assistant-host .allpath-voice-start{grid-area:start;min-height:42px;font-size:12px;padding:8px 12px;border-radius:11px}',
     'body.light-theme .voice-assistant-host{background:#f0f5ed;border-color:#aab9a4}',
-    '.allpath-access-dialog{position:fixed;z-index:1500;inset:0;background:#050805ed;color:#f7faf4;display:none;align-items:flex-end;justify-content:center;padding:12px}',
+    'body.allpath-modal-open{overflow:hidden}',
+    '.allpath-access-dialog{position:fixed;z-index:1500;inset:0;background:#050805ed;color:#f7faf4;display:none;align-items:flex-end;justify-content:center;padding:12px;overscroll-behavior:contain}',
     '.allpath-access-dialog.open{display:flex}',
     '.allpath-access-card{width:min(100%,480px);max-height:88dvh;overflow:auto;background:#151a17;border:1px solid #64734b;border-radius:22px;padding:18px;box-shadow:0 18px 60px #000b}',
     '.allpath-access-card h2{font-size:21px;margin:0 0 7px}',
@@ -69,7 +71,7 @@
 
   const dialog = document.createElement('section');
   dialog.className='allpath-access-dialog';
-  dialog.setAttribute('role','dialog'); dialog.setAttribute('aria-modal','true'); dialog.setAttribute('aria-labelledby','allpath-access-title');
+  dialog.setAttribute('role','dialog'); dialog.setAttribute('aria-modal','true'); dialog.setAttribute('aria-labelledby','allpath-access-title'); dialog.setAttribute('aria-hidden','true');
   dialog.innerHTML = '<div class="allpath-access-card"><h2 id="allpath-access-title">Настройки доступности</h2><p>Выбери один или несколько режимов. ALLPATH сочетает голосовые, визуальные и тактильные подсказки.</p><div id="allpath-access-options"></div><p><strong>Важно:</strong> вибрация зависит от устройства и браузера. Для подробных инструкций слепоглухим пользователям понадобится совместимый Брайль-дисплей и системная поддержка специальных возможностей.</p><div class="allpath-access-actions"><button type="button" class="allpath-access-test" id="allpath-haptic-test">Проверить вибрацию</button><button type="button" class="allpath-access-close" id="allpath-access-close">Закрыть</button></div></div>';
 
   const live=document.createElement('div');
@@ -110,14 +112,16 @@
     window.clearTimeout(announce.timer);
     announce.timer=window.setTimeout(()=>live.classList.remove('show'),4500);
   }
-  function save(){
-    localStorage.setItem(KEY,JSON.stringify(settings));
+  function save(options){
+    let persisted=true;
+    try{localStorage.setItem(KEY,JSON.stringify(settings));}
+    catch(_){persisted=false;announce('Браузер не разрешил сохранить настройки на этом устройстве.');}
     document.body.classList.toggle('allpath-access-large',settings.lowVision);
     document.body.classList.toggle('allpath-access-contrast',settings.lowVision);
     if(settings.blind)document.body.setAttribute('data-accessibility-mode','blind');
     else document.body.removeAttribute('data-accessibility-mode');
     syncVoiceWidget();
-    announce('Настройки доступности сохранены.');
+    if(persisted&&(!options||options.announce!==false))announce('Настройки доступности сохранены.');
   }
   // Returns Promise<{ok:boolean, via:'native'|'web'|null, reason:string}>.
   // ok:true means the OS accepted the command; the device may still suppress it
@@ -173,16 +177,37 @@
     button.textContent=listening?'🎙 Слушаю…':'🎙 Сказать команду';
   }
   function open(){
-    dialog.classList.add('open'); launcher.setAttribute('aria-expanded','true');
+    if(dialog.classList.contains('open'))return;
+    previousFocus=document.activeElement;
+    dialog.classList.add('open');
+    dialog.setAttribute('aria-hidden','false');
+    launcher.setAttribute('aria-expanded','true');
+    document.body.classList.add('allpath-modal-open');
     dialog.querySelector('#allpath-access-close').focus();
   }
   function close(){
-    dialog.classList.remove('open'); launcher.setAttribute('aria-expanded','false'); launcher.focus();
+    if(!dialog.classList.contains('open'))return;
+    dialog.classList.remove('open');
+    dialog.setAttribute('aria-hidden','true');
+    launcher.setAttribute('aria-expanded','false');
+    document.body.classList.remove('allpath-modal-open');
+    const target=previousFocus&&typeof previousFocus.focus==='function'?previousFocus:launcher;
+    previousFocus=null;
+    target.focus();
   }
   launcher.addEventListener('click',open);
   dialog.querySelector('#allpath-access-close').addEventListener('click',close);
   dialog.addEventListener('click',e=>{if(e.target===dialog)close();});
-  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&dialog.classList.contains('open'))close();});
+  document.addEventListener('keydown',e=>{
+    if(!dialog.classList.contains('open'))return;
+    if(e.key==='Escape'){close();return;}
+    if(e.key!=='Tab')return;
+    const focusable=Array.from(dialog.querySelectorAll('button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),a[href],[tabindex]:not([tabindex="-1"])')).filter(el=>el.getClientRects().length>0);
+    if(!focusable.length){e.preventDefault();return;}
+    const first=focusable[0],last=focusable[focusable.length-1];
+    if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}
+    else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}
+  });
   dialog.querySelector('#allpath-haptic-test').addEventListener('click',async()=>{
     const result=await vibrate([120,70,120]);
     announce(result.ok
@@ -255,5 +280,5 @@
   }
 
   window.ALLPATHAccessibility={getSettings:()=>Object.assign({},settings),announce,signal,startVoiceControl,vibrate};
-  save();
+  save({announce:false});
 })();
