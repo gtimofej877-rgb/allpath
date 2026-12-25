@@ -81,6 +81,10 @@ The current GitHub Actions workflow is intentionally focused on the iOS Simulato
 
 This is a Simulator build, not yet an installable App Store or physical-iPhone release. Installing on a real iPhone or distributing through TestFlight requires Apple signing credentials, an Apple Developer team and device/distribution provisioning.
 
+## Shared obstacle database setup
+
+See [docs/obstacle-database-setup.md](docs/obstacle-database-setup.md) and [supabase/schema.sql](supabase/schema.sql) to configure the optional Supabase shared obstacle-report backend. Until the project URL and public anon/publishable key are configured, reports remain local to the current browser/device.
+
 ## Important product limitations
 
 This repository is at the Capacitor preparation and prototype-validation stage, not a store-ready app. The current web map, routing and address search rely on online third-party services. The service worker caches only the app shell; it does not make map tiles, geocoding or routing available offline.

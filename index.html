@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="ALLPATH — доступная навигация по Калининграду с настройками мобильности, GPS-сопровождением и сообщениями о препятствиях.">
 <meta name="theme-color" content="#080a09">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -900,11 +901,71 @@ body.light-theme .obstacle-vote-dispute{background:#fff0e5;color:#8a4c20;border-
 .obstacle-report-details small{font-size:10px;line-height:1.35;color:var(--app-muted);overflow-wrap:anywhere}
 .obstacle-remove{flex:0 0 auto;min-height:34px;padding:7px 9px;background:#3a2925;color:#ffd2c8;border:1px solid #70483e;font-size:10px}
 body.light-theme .obstacle-remove{background:#fff0ed;color:#8b3022;border-color:#e4b7ad}
+/* Accessible text alternative for the interactive map. */
+.sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+
+/* Desktop workspace: keep the map and route planner visible together. */
+.skip-link {
+  position:fixed; z-index:3000; top:10px; left:10px;
+  padding:12px 16px; border-radius:10px; background:var(--lime);
+  color:#142000; font-weight:800; transform:translateY(-160%);
+}
+.skip-link:focus { transform:translateY(0); outline:3px solid #fff; outline-offset:3px; }
+@media (min-width:900px) {
+  body { padding:0; background:#080d0a; }
+  .app-shell {
+    width:100%; max-width:1480px; min-height:100svh; margin:0 auto;
+    border-left:1px solid #263129; border-right:1px solid #263129;
+    box-shadow:0 0 90px #0008;
+  }
+  header { min-height:68px; padding:0 30px; }
+  .logo { font-size:23px; }
+  main { width:100%; max-width:none; padding:20px 28px 34px; }
+  .app-screens {
+    display:grid!important;
+    grid-template-columns:minmax(0,1.55fr) minmax(340px,.8fr);
+    align-items:start; gap:18px;
+  }
+  .app-screen[data-screen="map"],
+  .app-screen[data-screen="route"] {
+    display:block!important; min-width:0; min-height:0;
+  }
+  .app-screen[data-screen="profile"] { display:none!important; }
+  .app-screen .screen-heading { padding:3px 4px 12px; }
+  .app-screen .screen-heading h1 { font-size:24px; }
+  .app-screen .screen-heading p { font-size:13px; }
+  .app-screen[data-screen="map"] #home { height:auto; }
+  .app-screen[data-screen="map"] #map {
+    height:clamp(580px,calc(100dvh - 220px),900px);
+    min-height:580px;
+  }
+  .app-screen[data-screen="route"] #route {
+    position:sticky; top:14px; max-height:calc(100dvh - 110px);
+    overflow-y:auto; overscroll-behavior:contain;
+    scrollbar-width:thin;
+  }
+  .bottom-nav {
+    left:50%; width:min(100%,1480px); max-width:1480px;
+    grid-template-columns:repeat(4,minmax(0,1fr))!important;
+    padding-left:28px; padding-right:28px;
+  }
+  footer { padding-bottom:105px; }
+}
+@media (min-width:900px) and (max-width:1120px) {
+  .app-screens { grid-template-columns:minmax(0,1.25fr) minmax(310px,.9fr); gap:12px; }
+  main { padding-left:16px; padding-right:16px; }
+  .app-screen[data-screen="map"] #map { height:clamp(540px,calc(100dvh - 230px),780px); min-height:540px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .skip-link { transition:none!important; }
+}
+
 </style>
 <script src="./backend-config.js"></script>
 </head>
 
 <body>
+<a class="skip-link" href="#map">Перейти к карте</a>
 
 <div class="app-shell">
 <header>
@@ -921,8 +982,9 @@ body.light-theme .obstacle-remove{background:#fff0ed;color:#8b3022;border-color:
 <div class="screen-heading"><h1>Карта</h1><p>Калининград · доступная навигация</p></div>
 <section class="panel map-panel" id="home">
   <div class="map-tag" id="mapModeLabel">2D-КАРТА · КАЛИНИНГРАД</div>
-  <div id="map"></div>
-  <div id="mapStatus" class="map-status">Загружаем карту Калининграда…</div>
+  <div id="map" role="region" aria-label="Интерактивная карта Калининграда" aria-describedby="mapA11yHelp"></div>
+  <p id="mapA11yHelp" class="sr-only">Карта поддерживает перемещение и масштабирование. Для пользователей экранного диктора основные инструкции маршрута доступны отдельным текстовым списком в панели маршрута. Режим 2D проще для восприятия и экономит ресурсы устройства.</p>
+  <div id="mapStatus" class="map-status" role="status" aria-live="polite">Загружаем карту Калининграда…</div>
   <div class="map-route-cta" aria-label="Выбор начала и конца маршрута">
     <div class="map-route-fields">
       <label class="map-route-field"><span>ОТКУДА</span><input id="mapOrigin" autocomplete="off" aria-autocomplete="list" aria-expanded="false" aria-controls="mapOriginSuggestions" placeholder="Моё местоположение или адрес"><div class="address-suggestions" id="mapOriginSuggestions" role="listbox"></div></label>
@@ -932,7 +994,7 @@ body.light-theme .obstacle-remove{background:#fff0ed;color:#8b3022;border-color:
   </div>
   <div class="map-fab-stack">
     <button class="map-fab" type="button" aria-label="Моё местоположение" onclick="locateUser()">⌖</button>
-    <button class="map-fab" id="mapModeToggle" type="button" aria-label="Переключить режим 2D/3D" title="Включить 3D" onclick="toggleMapMode()">3D</button>
+    <button class="map-fab" id="mapModeToggle" type="button" aria-label="Включить 3D-карту" aria-pressed="false" title="Включить 3D" onclick="toggleMapMode()">3D</button>
   </div>
   <div class="route-guidance" id="routeGuidance" aria-live="polite">
     <button class="route-guidance-toggle" id="routeGuidanceToggle" type="button" onclick="toggleRouteDetails()" aria-expanded="false">⌄ ПОДРОБНОСТИ МАРШРУТА</button>
@@ -1110,6 +1172,8 @@ let navigationActive = false;
 let offRouteReadings = 0;
 let lastNavigationAnnouncement = -1;
 let lastGpsPosition = null;
+let lastMarkerUpdateAt = 0;
+let lastNavigationUpdateAt = 0;
 let destinationPosition = null;
 let obstaclePickMode = false;
 let pendingObstacleMarker = null;
@@ -1312,9 +1376,18 @@ function startGpsWatch() {
       if(moved>3) lastHeading=calculateBearing(previous,next);
     }
     lastGpsPosition=next.slice();
-    if(userMarker) userMarker.setLngLat(next);
-    else userMarker=new maplibregl.Marker({color:'#caff35'}).setLngLat(next).addTo(map);
-    if(navigationActive) updateNavigationProgress(next);
+    const now=Date.now();
+    // Keep the map marker at 1 Hz; raw GPS events can arrive much more often.
+    if(!userMarker || now-lastMarkerUpdateAt>=1000){
+      if(userMarker) userMarker.setLngLat(next);
+      else userMarker=new maplibregl.Marker({color:'#caff35'}).setLngLat(next).addTo(map);
+      lastMarkerUpdateAt=now;
+    }
+    // Route matching and DOM updates are throttled independently from GPS sampling.
+    if(navigationActive && now-lastNavigationUpdateAt>=900){
+      lastNavigationUpdateAt=now;
+      updateNavigationProgress(next,position.coords.accuracy);
+    }
   },error=>{
     const reason=error&&error.code===1?'Разреши доступ к геопозиции в браузере.':'GPS временно недоступен. Проверь сигнал и разрешение геолокации.';
     message(reason);
@@ -1327,7 +1400,12 @@ function toggleMapMode() {
   const label = document.getElementById('mapModeLabel');
   const button = document.getElementById('mapModeToggle');
   if (label) label.textContent = (mapMode === '2d' ? '2D' : '3D') + '-КАРТА · КАЛИНИНГРАД';
-  if (button) { button.textContent = mapMode === '2d' ? '3D' : '2D'; button.title = mapMode === '2d' ? 'Включить 3D' : 'Включить 2D'; }
+  if (button) {
+    button.textContent = mapMode === '2d' ? '3D' : '2D';
+    button.title = mapMode === '2d' ? 'Включить 3D' : 'Включить 2D';
+    button.setAttribute('aria-label',mapMode === '2d' ? 'Включить 3D-карту' : 'Включить упрощённую 2D-карту');
+    button.setAttribute('aria-pressed',String(mapMode === '3d'));
+  }
   if (mapMode === '2d') {
     if (map.getLayer('allpath-3d-buildings')) map.removeLayer('allpath-3d-buildings');
     map.easeTo({ pitch:0, bearing:0, duration:550 });
@@ -1462,19 +1540,75 @@ function renderManeuver() {
   document.getElementById('nextInstruction').textContent=activeManeuverText;
   document.getElementById('nextDistance').textContent=activeManeuverDistance;
 }
+function getRoutingPreferences() {
+  const settings=window.ALLPATHAccessibility?.getSettings?.()||{};
+  return {
+    mobility:document.getElementById('mobility')?.value||'walking',
+    access:document.getElementById('access')?.value||'no_stairs',
+    avoidStairs:Boolean(document.getElementById('avoidStairs')?.checked),
+    avoidUnpaved:Boolean(document.getElementById('avoidUnpaved')?.checked),
+    blind:Boolean(settings.blind)
+  };
+}
+function buildPedestrianCostingOptions(preferences) {
+  const wheelchair=preferences.mobility==='wheelchair';
+  const options={
+    type:preferences.blind?'blind':(wheelchair?'wheelchair':'foot'),
+    walking_speed:wheelchair?4:5.1,
+    step_penalty:preferences.avoidStairs?43200:(wheelchair?600:30)
+  };
+  if(wheelchair) options.max_distance=10000;
+  return options;
+}
+function distanceToRouteMeters(point,coordinates) {
+  if(!Array.isArray(point)||point.length<2||coordinates.length<2)return Infinity;
+  const lat0=point[1]*Math.PI/180;
+  const metersPerLon=111320*Math.max(0.01,Math.cos(lat0));
+  const metersPerLat=110540;
+  let nearest=Infinity;
+  for(let i=1;i<coordinates.length;i++){
+    const a=coordinates[i-1],b=coordinates[i];
+    const ax=(a[0]-point[0])*metersPerLon, ay=(a[1]-point[1])*metersPerLat;
+    const bx=(b[0]-point[0])*metersPerLon, by=(b[1]-point[1])*metersPerLat;
+    const dx=bx-ax,dy=by-ay;
+    const lengthSquared=dx*dx+dy*dy;
+    const t=lengthSquared?Math.max(0,Math.min(1,-(ax*dx+ay*dy)/lengthSquared)):0;
+    nearest=Math.min(nearest,Math.hypot(ax+t*dx,ay+t*dy));
+  }
+  return nearest;
+}
+function assessRouteAccessibility(coordinates) {
+  const reports=readObstacles().filter(report=>obstacleState(report)!=='resolved'&&Array.isArray(report.coordinates));
+  const near=reports.filter(report=>distanceToRouteMeters(report.coordinates,coordinates)<=30);
+  const active=near.filter(report=>obstacleState(report)==='active');
+  const stale=near.filter(report=>obstacleState(report)==='stale');
+  const confirmed=active.filter(report=>report.status==='confirmed');
+  const unverified=active.filter(report=>report.status!=='confirmed');
+  let label='Нет отметок рядом — доступность не подтверждена';
+  if(confirmed.length) label='Есть подтверждённые отметки препятствий';
+  else if(unverified.length) label='Есть непроверенные отметки препятствий';
+  else if(stale.length) label='Есть устаревшие отметки';
+  return {near,confirmed,unverified,stale,label};
+}
 function evaluateRouteAccessibility() {
   const host=document.getElementById('accessibilityResult');
-  if (!host || !routeCoordinates.length) return;
-  const reports=readObstacles().filter(report=>obstacleState(report)!=='resolved');
-  const near=reports.filter(report=>routeCoordinates.some(point=>new maplibregl.LngLat(point[0],point[1]).distanceTo(new maplibregl.LngLat(report.coordinates[0],report.coordinates[1]))<25));
-  const noStairs=document.getElementById('avoidStairs')?.checked;
-  const profile=document.getElementById('mobility')?.value || 'walking';
-  const caveats=[];
-  if (near.length) caveats.push('На маршруте рядом есть '+near.length+' пользовательских отметок препятствий'+(near.some(r=>obstacleState(r)==='stale')?' (часть устарела и ждёт повторной проверки).':'.'));
-  else caveats.push('Пользовательских отметок рядом с маршрутом не найдено.');
-  caveats.push('Автоматическая проверка каждого бордюра, пандуса, уклона и ширины тротуара пока не выполнена.');
-  if (profile==='wheelchair' || noStairs) caveats.push('Параметры маршрутизатора учитывают выбранный профиль лишь частично; проверь маршрут на месте.');
-  host.textContent='ПРЕДВАРИТЕЛЬНАЯ ОЦЕНКА · Достоверность: низкая. '+caveats.join(' ');
+  if(!host||!routeCoordinates.length)return;
+  const preferences=getRoutingPreferences();
+  const assessment=assessRouteAccessibility(routeCoordinates);
+  const notes=[];
+  if(preferences.mobility==='wheelchair')notes.push('Включён профиль коляски Valhalla; он меняет параметры пешего маршрута, но не проверяет каждый бордюр и пандус.');
+  if(preferences.blind)notes.push('Включён профиль инструкций для незрячих пользователей Valhalla.');
+  if(preferences.avoidStairs)notes.push('Лестницы получают максимальный штраф маршрутизатора, но их отсутствие не гарантируется.');
+  if(preferences.avoidUnpaved)notes.push('Запрос избегать грунтовых покрытий пока не может быть гарантирован используемым пешим маршрутизатором.');
+  if(preferences.access==='ramps')notes.push('Наличие пандусов и лифтов не подтверждается данными маршрутизатора.');
+  if(preferences.access==='wide')notes.push('Ширина тротуаров пока не проверяется автоматически.');
+  if(preferences.access==='few_obstacles')notes.push('Учитываются только доступные ALLPATH пользовательские отметки рядом с линией маршрута.');
+  if(assessment.confirmed.length)notes.push('Рядом с маршрутом есть '+assessment.confirmed.length+' активных подтверждённых отметок препятствий.');
+  if(assessment.unverified.length)notes.push('Рядом с маршрутом есть '+assessment.unverified.length+' активных непроверенных отметок.');
+  if(assessment.stale.length)notes.push('Рядом с маршрутом есть '+assessment.stale.length+' устаревших отметок, требующих повторной проверки.');
+  if(!assessment.near.length)notes.push('Отметок препятствий рядом не найдено. Отсутствие отметок не означает, что путь доступен.');
+  notes.push('Ширина проходов, уклоны, бордюры, фактическое состояние покрытия и доступность переходов не проверены полностью.');
+  host.textContent='ПРОВЕРКА ДОСТУПНОСТИ · '+assessment.label+'. '+notes.join(' ');
 }
 function drawRouteOnMap(coordinates, sourceId='allpath-route', lineId='allpath-route-line', color='#caff35', width=6) {
   const feature={type:'Feature',properties:{},geometry:{type:'LineString',coordinates}};
@@ -1529,7 +1663,9 @@ function renderAlternatives(trips) {
     const title=document.createElement('strong');
     title.textContent=index===0?'Маршрут 1 · основной':'Альтернатива '+(index+1);
     const detail=document.createElement('small');
-    detail.textContent=formatDistance(trip.summary.length)+' · '+formatDuration(trip.summary.time);
+    const assessment=assessRouteAccessibility(coords);
+    detail.textContent=formatDistance(trip.summary.length)+' · '+formatDuration(trip.summary.time)+' · '+assessment.label;
+    button.setAttribute('aria-label',title.textContent+'. '+detail.textContent);
     button.append(title,detail);
     button.addEventListener('click',()=>{
       activeTrip=trip; routeCoordinates=coords;
@@ -1552,14 +1688,14 @@ async function saveCurrentRoute(originPosition,destination,mobility){
       origin:document.getElementById('origin')?.value||'',
       destinationText:document.getElementById('destination')?.value||'',
       destinationName:document.getElementById('mapDestination')?.value||'',
-      originPosition,destination,mobility,updatedAt:Date.now()
+      originPosition,destination,mobility,preferences:getRoutingPreferences(),updatedAt:Date.now()
     }));
   }catch(error){console.warn('Could not save route:',error);}
 }
 async function requestRoute(originPosition, destination, mobility, showMessage=true) {
-  const pedestrianOptions=mobility==='wheelchair'
-    ? {type:'wheelchair',step_penalty:43200,max_distance:10000}
-    : {step_penalty:600};
+  const preferences=getRoutingPreferences();
+  preferences.mobility=mobility||preferences.mobility;
+  const pedestrianOptions=buildPedestrianCostingOptions(preferences);
   const response=await fetch('https://valhalla1.openstreetmap.de/route',{
     method:'POST',headers:{'Content-Type':'application/json','X-Client-Id':'allpath-accessible-navigation'},
     body:JSON.stringify({
@@ -1648,13 +1784,16 @@ function nearestRoutePoint(position) {
   });
   return nearest;
 }
-function updateNavigationProgress(position) {
+function updateNavigationProgress(position,accuracy=Infinity) {
   if(!navigationActive || !routeCoordinates.length) return;
   const nearest=nearestRoutePoint(position);
   const detail=document.getElementById('navLiveDetail');
   if(nearest.distance>55){
-    offRouteReadings++;
-    if(detail) detail.textContent='Вы отклонились от линии маршрута примерно на '+Math.round(nearest.distance)+' м.';
+    if(Number.isFinite(accuracy) && accuracy<=35) offRouteReadings++;
+    else offRouteReadings=0;
+    if(detail) detail.textContent=Number.isFinite(accuracy)&&accuracy>35
+      ? 'Сигнал GPS неточный (±'+Math.round(accuracy)+' м). Перестроение маршрута пока не запускаем.'
+      : 'Вы отклонились от линии маршрута примерно на '+Math.round(nearest.distance)+' м.';
     if(offRouteReadings>=3 && !rerouteInProgress) rerouteFromCurrentPosition();
     return;
   }
@@ -2208,6 +2347,14 @@ async function restoreSavedRoute(){
     if(saved.origin)document.getElementById('mapOrigin').value=saved.origin;
     if(saved.destinationName)document.getElementById('mapDestination').value=saved.destinationName;
     const mobility=document.getElementById('mobility');if(mobility&&saved.mobility)mobility.value=saved.mobility;
+    if(saved.preferences){
+      const access=document.getElementById('access');
+      const avoidStairs=document.getElementById('avoidStairs');
+      const avoidUnpaved=document.getElementById('avoidUnpaved');
+      if(access&&saved.preferences.access)access.value=saved.preferences.access;
+      if(avoidStairs&&typeof saved.preferences.avoidStairs==='boolean')avoidStairs.checked=saved.preferences.avoidStairs;
+      if(avoidUnpaved&&typeof saved.preferences.avoidUnpaved==='boolean')avoidUnpaved.checked=saved.preferences.avoidUnpaved;
+    }
     await requestRoute(origin,destination,mobility?.value||saved.mobility||'walking',false);
     message('Последний построенный маршрут восстановлен. Проверь актуальность условий на пути.');
   }catch(error){console.warn('Saved route could not be restored:',error);message('Последний маршрут сохранён, но сейчас не удалось его восстановить. Проверь подключение к интернету.');}
